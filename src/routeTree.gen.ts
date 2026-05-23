@@ -9,38 +9,167 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ProfilRouteImport } from './routes/profil'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as HistoriqueRouteImport } from './routes/historique'
+import { Route as FavorisRouteImport } from './routes/favoris'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as MangaSlugRouteImport } from './routes/manga.$slug'
+import { Route as MangaSlugChapterRouteImport } from './routes/manga.$slug.$chapter'
 
+const ProfilRoute = ProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoriqueRoute = HistoriqueRouteImport.update({
+  id: '/historique',
+  path: '/historique',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FavorisRoute = FavorisRouteImport.update({
+  id: '/favoris',
+  path: '/favoris',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MangaSlugRoute = MangaSlugRouteImport.update({
+  id: '/manga/$slug',
+  path: '/manga/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MangaSlugChapterRoute = MangaSlugChapterRouteImport.update({
+  id: '/$chapter',
+  path: '/$chapter',
+  getParentRoute: () => MangaSlugRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/favoris': typeof FavorisRoute
+  '/historique': typeof HistoriqueRoute
+  '/login': typeof LoginRoute
+  '/profil': typeof ProfilRoute
+  '/manga/$slug': typeof MangaSlugRouteWithChildren
+  '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/favoris': typeof FavorisRoute
+  '/historique': typeof HistoriqueRoute
+  '/login': typeof LoginRoute
+  '/profil': typeof ProfilRoute
+  '/manga/$slug': typeof MangaSlugRouteWithChildren
+  '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/favoris': typeof FavorisRoute
+  '/historique': typeof HistoriqueRoute
+  '/login': typeof LoginRoute
+  '/profil': typeof ProfilRoute
+  '/manga/$slug': typeof MangaSlugRouteWithChildren
+  '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/favoris'
+    | '/historique'
+    | '/login'
+    | '/profil'
+    | '/manga/$slug'
+    | '/manga/$slug/$chapter'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/admin'
+    | '/favoris'
+    | '/historique'
+    | '/login'
+    | '/profil'
+    | '/manga/$slug'
+    | '/manga/$slug/$chapter'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/favoris'
+    | '/historique'
+    | '/login'
+    | '/profil'
+    | '/manga/$slug'
+    | '/manga/$slug/$chapter'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
+  FavorisRoute: typeof FavorisRoute
+  HistoriqueRoute: typeof HistoriqueRoute
+  LoginRoute: typeof LoginRoute
+  ProfilRoute: typeof ProfilRoute
+  MangaSlugRoute: typeof MangaSlugRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/profil': {
+      id: '/profil'
+      path: '/profil'
+      fullPath: '/profil'
+      preLoaderRoute: typeof ProfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/historique': {
+      id: '/historique'
+      path: '/historique'
+      fullPath: '/historique'
+      preLoaderRoute: typeof HistoriqueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/favoris': {
+      id: '/favoris'
+      path: '/favoris'
+      fullPath: '/favoris'
+      preLoaderRoute: typeof FavorisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,22 +177,44 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/manga/$slug': {
+      id: '/manga/$slug'
+      path: '/manga/$slug'
+      fullPath: '/manga/$slug'
+      preLoaderRoute: typeof MangaSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manga/$slug/$chapter': {
+      id: '/manga/$slug/$chapter'
+      path: '/$chapter'
+      fullPath: '/manga/$slug/$chapter'
+      preLoaderRoute: typeof MangaSlugChapterRouteImport
+      parentRoute: typeof MangaSlugRoute
+    }
   }
 }
 
+interface MangaSlugRouteChildren {
+  MangaSlugChapterRoute: typeof MangaSlugChapterRoute
+}
+
+const MangaSlugRouteChildren: MangaSlugRouteChildren = {
+  MangaSlugChapterRoute: MangaSlugChapterRoute,
+}
+
+const MangaSlugRouteWithChildren = MangaSlugRoute._addFileChildren(
+  MangaSlugRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
+  FavorisRoute: FavorisRoute,
+  HistoriqueRoute: HistoriqueRoute,
+  LoginRoute: LoginRoute,
+  ProfilRoute: ProfilRoute,
+  MangaSlugRoute: MangaSlugRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
