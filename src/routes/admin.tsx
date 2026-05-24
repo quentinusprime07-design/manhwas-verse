@@ -1,26 +1,363 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Pencil, Trash2, X, Upload } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
+import { useLibrary, type Manga } from "@/hooks/use-library";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { genres, slugify } from "@/lib/mv";
 
 export const Route = createFileRoute("/admin")({
   component: Admin,
 });
 
+type FormState = {
+  id?: string;
+  title: string;
+  genre: string;
+  stars: number;
+  col: number;
+  cover: string;
+  is_new: boolean;
+  chapters: Array<{ urls: string[] }>;
+};
+
+const emptyForm = (): FormState => ({
+  title: "",
+  genre: genres[0],
+  stars: 0,
+  col: 0,
+  cover: "",
+  is_new: false,
+  chapters: [],
+});
+
 function Admin() {
-  const { isAdmin, loading } = useAuth();
+  const { isAdmin, loading, user } = useAuth();
+  const { data: library = [] } = useLibrary();
+  const qc = useQueryClient();
+  const [form, setForm] = useState<FormState | null>(null);
+  const [filter, setFilter] = useState("");
+  const [bulk, setBulk] = useState("");
+
+  const save = useMutation({
+    mutationFn: async (f: FormState) => {
+      const payload = {
+        title: f.title.trim(),
+        genre: f.genre,
+        stars: Number(f.stars) || 0,
+        col: Number(f.col) || 0,
+        cover: f.cover.trim() || null,
+        is_new: f.is_new,
+        chapters: f.chapters as unknown as never,
+        updated_at: new Date().toISOString(),
+      };
+      if (!payload.title) throw new Error("Titre requis");
+      if (f.id) {
+        const { error } = await supabase.from("library").update(payload).eq("id", f.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("library").insert(payload);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => {
+      toast.success("Enregistré");
+      qc.invalidateQueries({ queryKey: ["library"] });
+      setForm(null);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const del = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("library").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Supprimé");
+      qc.invalidateQueries({ queryKey: ["library"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const filtered = useMemo(() => {
+    const q = filter.toLowerCase();
+    return library.filter((m) => !q || m.title.toLowerCase().includes(q));
+  }, [library, filter]);
+
   if (loading) return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
+  if (!user)
+    return (
+      <div className="p-8 text-center">
+        <p className="text-muted-foreground">Connecte-toi pour accéder à l'admin.</p>
+        <Link to="/login" className="mt-3 inline-block text-[var(--mv-pink)] underline">
+          Se connecter
+        </Link>
+      </div>
+    );
   if (!isAdmin)
     return (
       <div className="p-8 text-center">
         <h1 className="text-xl font-black">Accès refusé</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Cette page est réservée aux administrateurs.
+          Cette page est réservée aux administrateurs. Demande à un admin de t'attribuer le rôle.
         </p>
       </div>
     );
+
+  const openNew = () => setForm(emptyForm());
+  const openEdit = (m: Manga) =>
+    setForm({
+      id: m.id,
+      title: m.title,
+      genre: m.genre,
+      stars: m.stars,
+      col: m.col,
+      cover: m.cover ?? "",
+      is_new: m.is_new,
+      chapters: ((m.chapters ?? []) as Array<{ urls?: string[] }>).map((c) => ({
+        urls: c.urls ?? [],
+      })),
+    });
+
+  const applyBulk = () => {
+    if (!form) return;
+    const lines = bulk
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lines.length) return toast.error("Aucune URL");
+    const chapters = lines.map((url) => ({ urls: [url] }));
+    setForm({ ...form, chapters: [...form.chapters, ...chapters] });
+    setBulk("");
+    toast.success(`${chapters.length} chapitre(s) ajouté(s)`);
+  };
+
   return (
-    <div className="p-8 text-center text-muted-foreground">
-      <h1 className="mb-2 text-2xl font-black text-foreground">🛠 Admin</h1>
-      <p>Bientôt disponible — étape 4 du plan.</p>
+    <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-black">🛠 Admin — Catalogue</h1>
+        <Button onClick={openNew} className="gap-1">
+          <Plus className="h-4 w-4" /> Nouveau manhwa
+        </Button>
+      </div>
+
+      <Input
+        placeholder="Rechercher…"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        className="mb-4 max-w-sm"
+      />
+
+      <div className="overflow-hidden rounded-lg border border-border">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/30 text-left">
+            <tr>
+              <th className="p-3">Titre</th>
+              <th className="p-3">Genre</th>
+              <th className="p-3">Chap.</th>
+              <th className="p-3">★</th>
+              <th className="p-3">New</th>
+              <th className="p-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((m) => (
+              <tr key={m.id} className="border-t border-border">
+                <td className="p-3 font-medium">{m.title}</td>
+                <td className="p-3 text-muted-foreground">{m.genre}</td>
+                <td className="p-3">{m.chapters?.length ?? 0}</td>
+                <td className="p-3">{m.stars}</td>
+                <td className="p-3">{m.is_new ? "✓" : ""}</td>
+                <td className="p-3">
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => openEdit(m)}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        if (confirm(`Supprimer "${m.title}" ?`)) del.mutate(m.id);
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {filtered.length === 0 && (
+              <tr>
+                <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                  Aucun résultat
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {form && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4"
+          onClick={() => setForm(null)}
+        >
+          <div
+            className="my-8 w-full max-w-2xl rounded-xl border border-border bg-card p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-xl font-black">
+                {form.id ? "Éditer" : "Nouveau"} manhwa
+              </h2>
+              <button
+                onClick={() => setForm(null)}
+                className="rounded p-1 hover:bg-muted"
+                aria-label="Fermer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-sm sm:col-span-2">
+                <span className="mb-1 block text-muted-foreground">Titre</span>
+                <Input
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                />
+                {form.title && (
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    slug: {slugify(form.title)}
+                  </span>
+                )}
+              </label>
+
+              <label className="text-sm">
+                <span className="mb-1 block text-muted-foreground">Genre</span>
+                <select
+                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                  value={form.genre}
+                  onChange={(e) => setForm({ ...form, genre: e.target.value })}
+                >
+                  {genres.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="text-sm">
+                <span className="mb-1 block text-muted-foreground">Couleur (col 0-7)</span>
+                <Input
+                  type="number"
+                  min={0}
+                  max={7}
+                  value={form.col}
+                  onChange={(e) => setForm({ ...form, col: Number(e.target.value) })}
+                />
+              </label>
+
+              <label className="text-sm">
+                <span className="mb-1 block text-muted-foreground">Note ★</span>
+                <Input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={10}
+                  value={form.stars}
+                  onChange={(e) => setForm({ ...form, stars: Number(e.target.value) })}
+                />
+              </label>
+
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.is_new}
+                  onChange={(e) => setForm({ ...form, is_new: e.target.checked })}
+                />
+                Nouveauté
+              </label>
+
+              <label className="text-sm sm:col-span-2">
+                <span className="mb-1 block text-muted-foreground">URL de couverture</span>
+                <Input
+                  value={form.cover}
+                  onChange={(e) => setForm({ ...form, cover: e.target.value })}
+                  placeholder="https://…"
+                />
+              </label>
+            </div>
+
+            <div className="mt-5">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-sm font-bold">
+                  Chapitres ({form.chapters.length})
+                </h3>
+              </div>
+
+              <div className="mb-3 rounded-md border border-dashed border-border p-3">
+                <p className="mb-1 text-xs text-muted-foreground">
+                  Import groupé : une URL par ligne (1 chapitre par ligne).
+                </p>
+                <textarea
+                  className="h-24 w-full resize-y rounded-md border border-input bg-transparent p-2 text-xs"
+                  value={bulk}
+                  onChange={(e) => setBulk(e.target.value)}
+                  placeholder="https://.../ch1.jpg&#10;https://.../ch2.jpg"
+                />
+                <Button size="sm" variant="outline" className="mt-2 gap-1" onClick={applyBulk}>
+                  <Upload className="h-3 w-3" /> Ajouter au bas
+                </Button>
+              </div>
+
+              <div className="max-h-48 space-y-1 overflow-y-auto">
+                {form.chapters.map((c, i) => (
+                  <div key={i} className="flex items-center gap-2 text-xs">
+                    <span className="w-12 shrink-0 text-muted-foreground">Ch {i + 1}</span>
+                    <Input
+                      value={c.urls[0] ?? ""}
+                      onChange={(e) => {
+                        const next = [...form.chapters];
+                        next[i] = { urls: [e.target.value] };
+                        setForm({ ...form, chapters: next });
+                      }}
+                      className="h-7 text-xs"
+                    />
+                    <button
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          chapters: form.chapters.filter((_, j) => j !== i),
+                        })
+                      }
+                      className="rounded p-1 hover:bg-muted"
+                      aria-label="Supprimer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setForm(null)}>
+                Annuler
+              </Button>
+              <Button onClick={() => save.mutate(form)} disabled={save.isPending}>
+                {save.isPending ? "Enregistrement…" : "Enregistrer"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
