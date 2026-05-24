@@ -1,39 +1,62 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { cardColors, slugify } from "@/lib/mv";
+import { useEffect, useState } from "react";
+import { MangaCard } from "@/components/MangaCard";
+import { useLibrary, useHistory, type Manga } from "@/hooks/use-library";
+import { genres, slugify } from "@/lib/mv";
 
 export const Route = createFileRoute("/")({
   component: Home,
 });
 
 function Home() {
-  const { data: lib = [], isLoading } = useQuery({
-    queryKey: ["library"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("library")
-        .select("*")
-        .order("updated_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-  });
+  const { data: lib = [], isLoading } = useLibrary();
+  const { data: history = [] } = useHistory();
 
+  // Hero rotatif
+  const heroes = lib.slice(0, 5);
+  const [heroIdx, setHeroIdx] = useState(0);
+  useEffect(() => {
+    if (heroes.length < 2) return;
+    const t = setInterval(() => setHeroIdx((i) => (i + 1) % heroes.length), 6000);
+    return () => clearInterval(t);
+  }, [heroes.length]);
+  const hero = heroes[heroIdx];
+
+  // Continue
+  const histMangas = history
+    .map((h) => {
+      const m = lib.find((x) => x.id === h.manga_id);
+      return m ? { manga: m, h } : null;
+    })
+    .filter(Boolean) as { manga: Manga; h: { chapter_index: number; manga_id: string } }[];
+
+  // News + Top 10
   const news = lib.filter((m) => m.is_new).slice(0, 12);
-  const hero = lib[0];
+  const top10 = [...lib].sort((a, b) => b.stars - a.stars).slice(0, 10);
+
+  if (isLoading) {
+    return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
+  }
 
   return (
-    <div>
+    <div className="pb-12">
       {hero && (
-        <section className="relative flex h-80 items-center overflow-hidden bg-hero-gradient px-6">
-          <div className="relative z-10 max-w-md">
+        <section className="relative flex h-[360px] items-center overflow-hidden bg-hero-gradient px-6">
+          {hero.cover && (
+            <img
+              src={hero.cover}
+              alt=""
+              aria-hidden
+              className="absolute inset-0 h-full w-full object-cover opacity-30 blur-sm"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-transparent" />
+          <div className="relative z-10 max-w-xl">
             <span className="mb-3 inline-flex rounded-full border border-mv-pink/30 bg-mv-pink/15 px-2.5 py-1 text-[10px] uppercase tracking-[2px] text-mv-pink">
               Recommandé cette semaine
             </span>
             <h1 className="mb-2 text-5xl font-black leading-none">
-              {hero.title.split(" ").slice(0, -1).join(" ")}{" "}
-              <span className="text-mv-pink">{hero.title.split(" ").slice(-1)}</span>
+              {hero.title}
             </h1>
             <p className="mb-4 text-sm text-muted-foreground">
               {hero.genre} · ⭐ {hero.stars}
@@ -45,70 +68,101 @@ function Home() {
             >
               ▶ Lire maintenant
             </Link>
+            {heroes.length > 1 && (
+              <div className="mt-5 flex gap-1.5">
+                {heroes.map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setHeroIdx(i)}
+                    className={`h-1.5 rounded-full transition-all ${i === heroIdx ? "w-6 bg-mv-pink" : "w-1.5 bg-white/30"}`}
+                    aria-label={`Hero ${i + 1}`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </section>
       )}
 
-      <section className="px-5 py-4">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
-          <span className="h-4 w-1 rounded bg-mv-pink" /> Nouveautés
-        </h2>
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground">Chargement…</p>
-        ) : (
-          <div className="flex gap-3 overflow-x-auto pb-2">
-            {news.map((m) => (
-              <MangaCard key={m.id} manga={m} />
-            ))}
-          </div>
-        )}
-      </section>
+      {histMangas.length > 0 && (
+        <Row title="Continuer la lecture" accent="mv-purple">
+          {histMangas.map(({ manga, h }) => (
+            <Link
+              key={manga.id}
+              to="/manga/$slug/$chapter"
+              params={{ slug: slugify(manga.title), chapter: String(h.chapter_index + 1) }}
+              className="flex-shrink-0"
+            >
+              <div className="relative">
+                <MangaCard manga={manga} />
+                <span className="pointer-events-none absolute bottom-9 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                  Ch. {h.chapter_index + 1}
+                </span>
+              </div>
+            </Link>
+          ))}
+        </Row>
+      )}
 
-      <section className="px-5 py-4">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
-          <span className="h-4 w-1 rounded bg-mv-purple" /> Bibliothèque
-          <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
-            ({lib.length})
-          </span>
-        </h2>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
-          {lib.map((m) => (
+      {news.length > 0 && (
+        <Row title="Nouveautés" accent="mv-pink">
+          {news.map((m) => (
             <MangaCard key={m.id} manga={m} />
           ))}
-        </div>
-      </section>
+        </Row>
+      )}
+
+      {top10.length > 0 && (
+        <section className="px-5 py-4">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
+            <span className="h-4 w-1 rounded bg-mv-gold" /> Top 10
+          </h2>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {top10.map((m, i) => (
+              <div key={m.id} className="relative flex-shrink-0">
+                <span className="pointer-events-none absolute -left-1 -top-2 z-10 text-6xl font-black leading-none text-mv-gold/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
+                  {i + 1}
+                </span>
+                <div className="pl-6">
+                  <MangaCard manga={m} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {genres.map((g) => {
+        const items = lib.filter((m) => m.genre === g);
+        if (items.length === 0) return null;
+        return (
+          <Row key={g} title={g} accent="mv-purple">
+            {items.map((m) => (
+              <MangaCard key={m.id} manga={m} />
+            ))}
+          </Row>
+        );
+      })}
     </div>
   );
 }
 
-function MangaCard({ manga }: { manga: { id: string; title: string; genre: string; stars: number; col: number; cover: string | null } }) {
+function Row({
+  title,
+  accent,
+  children,
+}: {
+  title: string;
+  accent: "mv-pink" | "mv-purple" | "mv-gold";
+  children: React.ReactNode;
+}) {
+  const bar = { "mv-pink": "bg-mv-pink", "mv-purple": "bg-mv-purple", "mv-gold": "bg-mv-gold" }[accent];
   return (
-    <Link
-      to="/manga/$slug"
-      params={{ slug: slugify(manga.title) }}
-      className="group w-[140px] flex-shrink-0"
-    >
-      <div className="relative mb-2 h-[200px] w-[140px] overflow-hidden rounded-lg shadow-card transition-transform group-hover:-translate-y-1">
-        {manga.cover ? (
-          <img
-            src={manga.cover}
-            alt={manga.title}
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div
-            className="flex h-full w-full items-center justify-center p-2 text-center text-sm font-black"
-            style={{ background: cardColors[manga.col % cardColors.length] }}
-          >
-            {manga.title}
-          </div>
-        )}
-      </div>
-      <div className="truncate text-xs font-bold">{manga.title}</div>
-      <div className="text-[10px] text-muted-foreground">
-        {manga.genre} · ⭐ {manga.stars}
-      </div>
-    </Link>
+    <section className="px-5 py-4">
+      <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
+        <span className={`h-4 w-1 rounded ${bar}`} /> {title}
+      </h2>
+      <div className="flex gap-3 overflow-x-auto pb-2">{children}</div>
+    </section>
   );
 }

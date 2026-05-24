@@ -1,0 +1,69 @@
+import { Link } from "@tanstack/react-router";
+import { Heart } from "lucide-react";
+import { cardColors, slugify } from "@/lib/mv";
+import { useAuth } from "@/hooks/use-auth";
+import { useFavorites, useToggleFavorite, type Manga } from "@/hooks/use-library";
+import { cn } from "@/lib/utils";
+
+export function MangaCard({ manga, size = "md" }: { manga: Manga; size?: "sm" | "md" | "lg" }) {
+  const { user } = useAuth();
+  const { data: favs } = useFavorites();
+  const toggle = useToggleFavorite();
+  const isFav = favs?.has(manga.id) ?? false;
+
+  const dims = size === "lg" ? "w-[180px]" : size === "sm" ? "w-[120px]" : "w-[140px]";
+  const imgH = size === "lg" ? "h-[260px]" : size === "sm" ? "h-[170px]" : "h-[200px]";
+
+  return (
+    <div className={cn("group flex-shrink-0", dims)}>
+      <Link
+        to="/manga/$slug"
+        params={{ slug: slugify(manga.title) }}
+        className="relative block"
+      >
+        <div className={cn("relative mb-2 w-full overflow-hidden rounded-lg shadow-card transition-transform group-hover:-translate-y-1", imgH)}>
+          {manga.cover ? (
+            <img
+              src={manga.cover}
+              alt={manga.title}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              className="flex h-full w-full items-center justify-center p-2 text-center text-sm font-black"
+              style={{ background: cardColors[manga.col % cardColors.length] }}
+            >
+              {manga.title}
+            </div>
+          )}
+          {manga.is_new && (
+            <span className="absolute left-2 top-2 rounded bg-mv-pink/90 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white shadow">
+              New
+            </span>
+          )}
+          {user && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                toggle.mutate({ mangaId: manga.id, on: !isFav });
+              }}
+              className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-black/60 backdrop-blur transition hover:bg-black/80"
+              aria-label="Favori"
+            >
+              <Heart
+                className={cn("h-3.5 w-3.5", isFav ? "fill-mv-pink text-mv-pink" : "text-white")}
+              />
+            </button>
+          )}
+        </div>
+      </Link>
+      <div className="truncate text-xs font-bold">{manga.title}</div>
+      <div className="text-[10px] text-muted-foreground">
+        {manga.genre} · ⭐ {manga.stars}
+      </div>
+    </div>
+  );
+}

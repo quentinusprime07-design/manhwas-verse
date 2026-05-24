@@ -1,7 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { Heart } from "lucide-react";
+import { useLibrary, useFavorites, useToggleFavorite } from "@/hooks/use-library";
 import { slugify, cardColors } from "@/lib/mv";
+import { useAuth } from "@/hooks/use-auth";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/manga/$slug")({
   component: MangaPage,
@@ -9,22 +11,21 @@ export const Route = createFileRoute("/manga/$slug")({
 
 function MangaPage() {
   const { slug } = Route.useParams();
-  const { data: manga, isLoading } = useQuery({
-    queryKey: ["manga", slug],
-    queryFn: async () => {
-      const { data } = await supabase.from("library").select("*");
-      return data?.find((m) => slugify(m.title) === slug) ?? null;
-    },
-  });
+  const { data: lib = [], isLoading } = useLibrary();
+  const { user } = useAuth();
+  const { data: favs } = useFavorites();
+  const toggle = useToggleFavorite();
+  const manga = lib.find((m) => slugify(m.title) === slug) ?? null;
 
   if (isLoading) return <div className="p-8 text-muted-foreground">Chargement…</div>;
   if (!manga) return <div className="p-8">Introuvable.</div>;
 
-  const chapters = (manga.chapters as Array<{ urls: string[] }>) ?? [];
+  const chapters = (manga.chapters as Array<{ urls?: string[] }>) ?? [];
+  const isFav = favs?.has(manga.id) ?? false;
 
   return (
     <div className="mx-auto max-w-3xl p-6">
-      <div className="flex gap-6">
+      <div className="flex flex-col gap-6 sm:flex-row">
         <div className="h-[280px] w-[200px] flex-shrink-0 overflow-hidden rounded-xl shadow-card">
           {manga.cover ? (
             <img src={manga.cover} alt={manga.title} className="h-full w-full object-cover" />
@@ -42,6 +43,31 @@ function MangaPage() {
           <p className="mt-2 text-sm text-muted-foreground">
             {manga.genre} · ⭐ {manga.stars} · {chapters.length} chapitre(s)
           </p>
+          <div className="mt-4 flex gap-2">
+            {chapters.length > 0 && (
+              <Link
+                to="/manga/$slug/$chapter"
+                params={{ slug, chapter: "1" }}
+                className="rounded-lg bg-brand-gradient px-5 py-2 text-sm font-semibold text-primary-foreground shadow-glow"
+              >
+                ▶ Lire chapitre 1
+              </Link>
+            )}
+            {user && (
+              <button
+                onClick={() => toggle.mutate({ mangaId: manga.id, on: !isFav })}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-semibold transition",
+                  isFav
+                    ? "border-mv-pink/50 bg-mv-pink/15 text-mv-pink"
+                    : "border-border bg-surface-2 hover:border-mv-pink/40",
+                )}
+              >
+                <Heart className={cn("h-4 w-4", isFav && "fill-mv-pink")} />
+                {isFav ? "Favori" : "Ajouter"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -55,7 +81,7 @@ function MangaPage() {
               key={i}
               to="/manga/$slug/$chapter"
               params={{ slug, chapter: String(i + 1) }}
-              className="rounded-lg border border-border bg-surface-2 py-2 text-center text-xs font-bold hover:border-accent"
+              className="rounded-lg border border-border bg-surface-2 py-2 text-center text-xs font-bold hover:border-mv-pink"
             >
               {i + 1}
             </Link>
