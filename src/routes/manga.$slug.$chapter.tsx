@@ -49,6 +49,8 @@ function Reader() {
               alt={`page ${i + 1}`}
               className="w-full max-w-[800px]"
               loading="lazy"
+              referrerPolicy="no-referrer"
+              crossOrigin="anonymous"
             />
           ))
         ) : (
