@@ -126,15 +126,42 @@ function Admin() {
 
   const applyBulk = () => {
     if (!form) return;
-    const lines = bulk
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (!lines.length) return toast.error("Aucune URL");
-    const chapters = lines.map((url) => ({ urls: [url] }));
-    setForm({ ...form, chapters: [...form.chapters, ...chapters] });
+    const lines = bulk.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) return toast.error("Aucun contenu");
+
+    // Regex pour détecter "chapitre 1", "chapter 12", "ch.3", "ch 4", "épisode 2"...
+    const chapterHeader = /^(?:chap(?:itre|ter)?|ch|épisode|episode|ep)\b[\s.:#-]*\d+/i;
+    const isUrl = (s: string) => /^https?:\/\//i.test(s);
+
+    const chapters: Array<{ urls: string[] }> = [];
+    let current: { urls: string[] } | null = null;
+    let hasHeader = false;
+
+    for (const line of lines) {
+      if (chapterHeader.test(line)) {
+        hasHeader = true;
+        current = { urls: [] };
+        chapters.push(current);
+      } else if (isUrl(line)) {
+        if (!current) {
+          current = { urls: [] };
+          chapters.push(current);
+        }
+        current.urls.push(line);
+      }
+    }
+
+    // Si aucun en-tête de chapitre détecté → fallback : 1 URL = 1 chapitre
+    const finalChapters = hasHeader
+      ? chapters.filter((c) => c.urls.length > 0)
+      : lines.filter(isUrl).map((u) => ({ urls: [u] }));
+
+    if (!finalChapters.length) return toast.error("Aucune URL trouvée");
+
+    setForm({ ...form, chapters: [...form.chapters, ...finalChapters] });
     setBulk("");
-    toast.success(`${chapters.length} chapitre(s) ajouté(s)`);
+    const totalPages = finalChapters.reduce((n, c) => n + c.urls.length, 0);
+    toast.success(`${finalChapters.length} chapitre(s) · ${totalPages} page(s) ajoutés`);
   };
 
   return (
@@ -304,44 +331,48 @@ function Admin() {
 
               <div className="mb-3 rounded-md border border-dashed border-border p-3">
                 <p className="mb-1 text-xs text-muted-foreground">
-                  Import groupé : une URL par ligne (1 chapitre par ligne).
+                  Import groupé : colle ton texte. Les lignes "Chapitre 1", "Ch.2", "Episode 3"… créent un nouveau chapitre, et toutes les URLs qui suivent deviennent ses pages.
                 </p>
                 <textarea
-                  className="h-24 w-full resize-y rounded-md border border-input bg-transparent p-2 text-xs"
+                  className="h-40 w-full resize-y rounded-md border border-input bg-transparent p-2 text-xs font-mono"
                   value={bulk}
                   onChange={(e) => setBulk(e.target.value)}
-                  placeholder="https://.../ch1.jpg&#10;https://.../ch2.jpg"
+                  placeholder={"Chapitre 1\nhttps://.../p1.jpg\nhttps://.../p2.jpg\n\nChapitre 2\nhttps://.../p1.jpg"}
                 />
                 <Button size="sm" variant="outline" className="mt-2 gap-1" onClick={applyBulk}>
                   <Upload className="h-3 w-3" /> Ajouter au bas
                 </Button>
               </div>
 
-              <div className="max-h-48 space-y-1 overflow-y-auto">
+              <div className="max-h-72 space-y-2 overflow-y-auto">
                 {form.chapters.map((c, i) => (
-                  <div key={i} className="flex items-center gap-2 text-xs">
-                    <span className="w-12 shrink-0 text-muted-foreground">Ch {i + 1}</span>
-                    <Input
-                      value={c.urls[0] ?? ""}
+                  <div key={i} className="rounded-md border border-border p-2">
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="font-bold">Chapitre {i + 1} · {c.urls.length} page(s)</span>
+                      <button
+                        onClick={() =>
+                          setForm({
+                            ...form,
+                            chapters: form.chapters.filter((_, j) => j !== i),
+                          })
+                        }
+                        className="rounded p-1 hover:bg-muted"
+                        aria-label="Supprimer le chapitre"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <textarea
+                      className="h-20 w-full resize-y rounded border border-input bg-transparent p-1.5 text-[11px] font-mono"
+                      value={c.urls.join("\n")}
                       onChange={(e) => {
                         const next = [...form.chapters];
-                        next[i] = { urls: [e.target.value] };
+                        next[i] = {
+                          urls: e.target.value.split(/\r?\n/).map((u) => u.trim()).filter(Boolean),
+                        };
                         setForm({ ...form, chapters: next });
                       }}
-                      className="h-7 text-xs"
                     />
-                    <button
-                      onClick={() =>
-                        setForm({
-                          ...form,
-                          chapters: form.chapters.filter((_, j) => j !== i),
-                        })
-                      }
-                      className="rounded p-1 hover:bg-muted"
-                      aria-label="Supprimer"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
                   </div>
                 ))}
               </div>
