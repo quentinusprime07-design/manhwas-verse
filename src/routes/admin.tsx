@@ -130,7 +130,8 @@ function Admin() {
     if (!lines.length) return toast.error("Aucun contenu");
 
     // Regex pour détecter "chapitre 1", "chapter 12", "ch.3", "ch 4", "épisode 2"...
-    const chapterHeader = /^(?:chap(?:itre|ter)?|ch|épisode|episode|ep)\b[\s.:#-]*\d+/i;
+    // Détecte "Chapitre 1", "=== Chapitre 1 ===", "## Ch.2", "[Episode 3]"...
+    const chapterHeader = /(?:^|[^a-z0-9])(?:chap(?:itre|ter)?|ch|épisode|episode|ep)\b[\s.:#-]*\d+/i;
     const isUrl = (s: string) => /^https?:\/\//i.test(s);
 
     const chapters: Array<{ urls: string[] }> = [];
