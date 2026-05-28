@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
 import { useLibrary, useFavorites, useToggleFavorite } from "@/hooks/use-library";
 import { slugify, cardColors } from "@/lib/mv";
@@ -11,11 +11,14 @@ export const Route = createFileRoute("/manga/$slug")({
 
 function MangaPage() {
   const { slug } = Route.useParams();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { data: lib = [], isLoading } = useLibrary();
   const { user } = useAuth();
   const { data: favs } = useFavorites();
   const toggle = useToggleFavorite();
   const manga = lib.find((m) => slugify(m.title) === slug) ?? null;
+
+  if (pathname !== `/manga/${slug}`) return <Outlet />;
 
   if (isLoading) return <div className="p-8 text-muted-foreground">Chargement…</div>;
   if (!manga) return <div className="p-8">Introuvable.</div>;
