@@ -41,7 +41,7 @@ function Home() {
   return (
     <div className="pb-12">
       {hero && (
-        <section className="relative flex h-[360px] items-center overflow-hidden bg-hero-gradient px-6">
+        <section className="relative flex h-[260px] items-center overflow-hidden bg-hero-gradient px-4 sm:h-[360px] sm:px-6">
           {hero.cover && (
             <img
               src={hero.cover}
@@ -55,7 +55,7 @@ function Home() {
             <span className="mb-3 inline-flex rounded-full border border-mv-pink/30 bg-mv-pink/15 px-2.5 py-1 text-[10px] uppercase tracking-[2px] text-mv-pink">
               Recommandé cette semaine
             </span>
-            <h1 className="mb-2 text-5xl font-black leading-none">
+            <h1 className="mb-2 text-3xl font-black leading-none sm:text-5xl">
               {hero.title}
             </h1>
             <p className="mb-4 text-sm text-muted-foreground">
