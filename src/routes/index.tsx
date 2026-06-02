@@ -47,6 +47,9 @@ function Home() {
               src={hero.cover}
               alt=""
               aria-hidden
+              decoding="async"
+              referrerPolicy="no-referrer"
+              fetchPriority="high"
               className="absolute inset-0 h-full w-full object-cover opacity-30 blur-sm"
             />
           )}
