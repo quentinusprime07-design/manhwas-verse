@@ -186,11 +186,13 @@ function Row({
 }) {
   const bar = { "mv-pink": "bg-mv-pink", "mv-purple": "bg-mv-purple", "mv-gold": "bg-mv-gold" }[accent];
   return (
-    <section className="px-5 py-4">
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
-        <span className={`h-4 w-1 rounded ${bar}`} /> {title}
-      </h2>
-      <div className="flex gap-3 overflow-x-auto pb-2">{children}</div>
-    </section>
+    <Reveal>
+      <section className="px-5 py-4">
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
+          <span className={`h-4 w-1 rounded ${bar}`} /> {title}
+        </h2>
+        <div className="flex gap-3 overflow-x-auto pb-2">{children}</div>
+      </section>
+    </Reveal>
   );
 }
