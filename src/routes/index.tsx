@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { MangaCard } from "@/components/MangaCard";
+import { HomeSkeleton } from "@/components/MangaCardSkeleton";
+import { Reveal } from "@/components/Reveal";
+import { Footer } from "@/components/Footer";
 import { useLibrary, useHistory, type Manga } from "@/hooks/use-library";
 import { genres, slugify } from "@/lib/mv";
 
