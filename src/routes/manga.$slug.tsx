@@ -31,7 +31,7 @@ function MangaPage() {
       <div className="flex flex-col gap-6 sm:flex-row">
         <div className="h-[280px] w-[200px] flex-shrink-0 overflow-hidden rounded-xl shadow-card">
           {manga.cover ? (
-            <img src={manga.cover} alt={manga.title} className="h-full w-full object-cover" />
+            <img src={manga.cover} alt={manga.title} decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
           ) : (
             <div
               className="flex h-full w-full items-center justify-center p-4 text-center font-black"
