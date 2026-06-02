@@ -1,6 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { MangaCard } from "@/components/MangaCard";
+import { HomeSkeleton } from "@/components/MangaCardSkeleton";
+import { Reveal } from "@/components/Reveal";
+import { Footer } from "@/components/Footer";
 import { useLibrary, useHistory, type Manga } from "@/hooks/use-library";
 import { genres, slugify } from "@/lib/mv";
 
@@ -35,7 +38,7 @@ function Home() {
   const top10 = [...lib].sort((a, b) => b.stars - a.stars).slice(0, 10);
 
   if (isLoading) {
-    return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
+    return <HomeSkeleton />;
   }
 
   return (
@@ -138,23 +141,25 @@ function Home() {
       )}
 
       {top10.length > 0 && (
-        <section className="px-5 py-4">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
-            <span className="h-4 w-1 rounded bg-mv-gold" /> Top 10
-          </h2>
-          <div className="flex gap-3 overflow-x-auto pb-2">
-            {top10.map((m, i) => (
-              <div key={m.id} className="relative flex-shrink-0">
-                <span className="pointer-events-none absolute -left-1 -top-2 z-10 text-6xl font-black leading-none text-mv-gold/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
-                  {i + 1}
-                </span>
-                <div className="pl-6">
-                  <MangaCard manga={m} />
+        <Reveal>
+          <section className="px-5 py-4">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
+              <span className="h-4 w-1 rounded bg-mv-gold" /> Top 10
+            </h2>
+            <div className="flex gap-3 overflow-x-auto pb-2">
+              {top10.map((m, i) => (
+                <div key={m.id} className="relative flex-shrink-0">
+                  <span className="pointer-events-none absolute -left-1 -top-2 z-10 text-6xl font-black leading-none text-mv-gold/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
+                    {i + 1}
+                  </span>
+                  <div className="pl-6">
+                    <MangaCard manga={m} />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        </Reveal>
       )}
 
       {genres.map((g) => {
@@ -168,6 +173,8 @@ function Home() {
           </Row>
         );
       })}
+
+      <Footer />
     </div>
   );
 }
@@ -183,11 +190,13 @@ function Row({
 }) {
   const bar = { "mv-pink": "bg-mv-pink", "mv-purple": "bg-mv-purple", "mv-gold": "bg-mv-gold" }[accent];
   return (
-    <section className="px-5 py-4">
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
-        <span className={`h-4 w-1 rounded ${bar}`} /> {title}
-      </h2>
-      <div className="flex gap-3 overflow-x-auto pb-2">{children}</div>
-    </section>
+    <Reveal>
+      <section className="px-5 py-4">
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
+          <span className={`h-4 w-1 rounded ${bar}`} /> {title}
+        </h2>
+        <div className="flex gap-3 overflow-x-auto pb-2">{children}</div>
+      </section>
+    </Reveal>
   );
 }
