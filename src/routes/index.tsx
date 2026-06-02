@@ -64,6 +64,9 @@ function Home() {
                 <img
                   src={hero.cover}
                   alt={hero.title}
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  fetchPriority="high"
                   className="h-[300px] w-[210px] object-cover"
                 />
               ) : (
