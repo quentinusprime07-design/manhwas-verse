@@ -1,18 +1,25 @@
 import { Link } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
+import { useState } from "react";
 import { cardColors, slugify } from "@/lib/mv";
 import { useAuth } from "@/hooks/use-auth";
 import { useFavorites, useToggleFavorite, type Manga } from "@/hooks/use-library";
 import { cn } from "@/lib/utils";
+
+function isValidCover(url: string | null): url is string {
+  return !!url && /^(https?:|data:image\/)/.test(url) && !url.includes("share.google");
+}
 
 export function MangaCard({ manga, size = "md" }: { manga: Manga; size?: "sm" | "md" | "lg" }) {
   const { user } = useAuth();
   const { data: favs } = useFavorites();
   const toggle = useToggleFavorite();
   const isFav = favs?.has(manga.id) ?? false;
+  const [broken, setBroken] = useState(false);
 
   const dims = size === "lg" ? "w-[180px]" : size === "sm" ? "w-[120px]" : "w-[140px]";
   const imgH = size === "lg" ? "h-[260px]" : size === "sm" ? "h-[170px]" : "h-[200px]";
+  const showImg = isValidCover(manga.cover) && !broken;
 
   return (
     <div className={cn("group flex-shrink-0", dims)}>
@@ -22,11 +29,14 @@ export function MangaCard({ manga, size = "md" }: { manga: Manga; size?: "sm" | 
         className="relative block"
       >
         <div className={cn("relative mb-2 w-full overflow-hidden rounded-lg shadow-card transition-transform group-hover:-translate-y-1", imgH)}>
-          {manga.cover ? (
+          {showImg ? (
             <img
-              src={manga.cover}
+              src={manga.cover!}
               alt={manga.title}
               loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setBroken(true)}
               className="h-full w-full object-cover"
             />
           ) : (
