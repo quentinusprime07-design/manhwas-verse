@@ -38,7 +38,7 @@ function Home() {
   const top10 = [...lib].sort((a, b) => b.stars - a.stars).slice(0, 10);
 
   if (isLoading) {
-    return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
+    return <HomeSkeleton />;
   }
 
   return (
