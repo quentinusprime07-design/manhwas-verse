@@ -141,23 +141,25 @@ function Home() {
       )}
 
       {top10.length > 0 && (
-        <section className="px-5 py-4">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
-            <span className="h-4 w-1 rounded bg-mv-gold" /> Top 10
-          </h2>
-          <div className="flex gap-3 overflow-x-auto pb-2">
-            {top10.map((m, i) => (
-              <div key={m.id} className="relative flex-shrink-0">
-                <span className="pointer-events-none absolute -left-1 -top-2 z-10 text-6xl font-black leading-none text-mv-gold/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
-                  {i + 1}
-                </span>
-                <div className="pl-6">
-                  <MangaCard manga={m} />
+        <Reveal>
+          <section className="px-5 py-4">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
+              <span className="h-4 w-1 rounded bg-mv-gold" /> Top 10
+            </h2>
+            <div className="flex gap-3 overflow-x-auto pb-2">
+              {top10.map((m, i) => (
+                <div key={m.id} className="relative flex-shrink-0">
+                  <span className="pointer-events-none absolute -left-1 -top-2 z-10 text-6xl font-black leading-none text-mv-gold/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
+                    {i + 1}
+                  </span>
+                  <div className="pl-6">
+                    <MangaCard manga={m} />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </section>
+        </Reveal>
       )}
 
       {genres.map((g) => {
