@@ -173,6 +173,8 @@ function Home() {
           </Row>
         );
       })}
+
+      <Footer />
     </div>
   );
 }
