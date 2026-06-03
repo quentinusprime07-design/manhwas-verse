@@ -1,10 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
-import { Search, Heart, BookOpen, User as UserIcon, LogOut, Shield, Menu, X } from "lucide-react";
+import { useTheme } from "@/hooks/use-theme";
+import { Search, Heart, BookOpen, User as UserIcon, LogOut, Shield, Menu, X, Sun, Moon } from "lucide-react";
 import { useState } from "react";
 
 export function Navbar() {
   const { user, isAdmin, signOut } = useAuth();
+  const { theme, toggle } = useTheme();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
