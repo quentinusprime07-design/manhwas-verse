@@ -268,7 +268,9 @@ function Reader() {
           {urls.map((u, i) => (
             <img
               key={i}
-              ref={(el) => (pageRefs.current[i] = el)}
+              ref={(el) => {
+                pageRefs.current[i] = el;
+              }}
               data-page={i}
               src={u}
               alt={`page ${i + 1}`}
