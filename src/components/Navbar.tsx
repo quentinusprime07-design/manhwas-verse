@@ -141,17 +141,20 @@ export function Navbar() {
         </ul>
 
         <div className="hidden w-44 md:block">{searchForm}</div>
+        <div className="hidden md:block">{themeButton}</div>
         <div className="hidden md:block">{authButton}</div>
 
-        {/* Mobile burger */}
-        <button
-          onClick={() => setOpen((o) => !o)}
-          aria-label="Menu"
-          className="ml-auto flex h-9 w-9 items-center justify-center rounded-md border border-accent/30 bg-surface-2 md:hidden"
-        >
-          {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-        </button>
-      </div>
+        {/* Mobile controls */}
+        <div className="ml-auto flex items-center gap-2 md:hidden">
+          {themeButton}
+          <button
+            onClick={() => setOpen((o) => !o)}
+            aria-label="Menu"
+            className="flex h-9 w-9 items-center justify-center rounded-md border border-accent/30 bg-surface-2"
+          >
+            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
 
       {/* Mobile menu */}
       {open && (
