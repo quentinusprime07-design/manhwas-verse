@@ -106,3 +106,78 @@ export function useSaveProgress() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["history"] }),
   });
 }
+
+export type Profile = {
+  id: string;
+  username: string | null;
+  email: string | null;
+  avatar_url: string | null;
+};
+
+export function useProfile() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["profile", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, username, email, avatar_url")
+        .eq("id", user!.id)
+        .maybeSingle();
+      if (error) throw error;
+      return data as Profile | null;
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: { username?: string; avatar_url?: string }) => {
+      if (!user) throw new Error("Non connecté");
+      const { error } = await supabase
+        .from("profiles")
+        .update({ ...patch, updated_at: new Date().toISOString() })
+        .eq("id", user.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["profile"] });
+      toast.success("Profil mis à jour");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useUploadAvatar() {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      if (!user) throw new Error("Non connecté");
+      const ext = file.name.split(".").pop() || "jpg";
+      const path = `${user.id}/avatar.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("avatars")
+        .upload(path, file, { upsert: true, contentType: file.type });
+      if (upErr) throw upErr;
+      const { data, error: signErr } = await supabase.storage
+        .from("avatars")
+        .createSignedUrl(path, 60 * 60 * 24 * 365);
+      if (signErr) throw signErr;
+      const { error } = await supabase
+        .from("profiles")
+        .update({ avatar_url: data.signedUrl, updated_at: new Date().toISOString() })
+        .eq("id", user.id);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["profile"] });
+      toast.success("Avatar mis à jour");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
