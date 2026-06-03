@@ -155,6 +155,9 @@ export function Navbar() {
             {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
         </div>
+      </div>
+
+
 
       {/* Mobile menu */}
       {open && (
