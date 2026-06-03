@@ -59,25 +59,53 @@ export function Navbar() {
     </>
   );
 
+  const runSearch = (value: string) => {
+    setQ(value);
+    const trimmed = value.trim();
+    navigate({
+      to: "/",
+      search: (trimmed ? { q: trimmed } : {}) as never,
+      replace: true,
+    });
+  };
+
   const searchForm = (
     <form
       className="flex items-center gap-2 rounded-md border border-accent/20 bg-surface-2 px-2.5 py-1.5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (q.trim()) {
-          navigate({ to: "/", search: { q: q.trim() } as never });
-          close();
-        }
+        runSearch(q);
+        close();
       }}
     >
       <Search className="h-3 w-3 text-muted-foreground" />
       <input
         value={q}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={(e) => runSearch(e.target.value)}
         placeholder="Rechercher…"
         className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
       />
+      {q && (
+        <button
+          type="button"
+          onClick={() => runSearch("")}
+          aria-label="Effacer"
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <X className="h-3 w-3" />
+        </button>
+      )}
     </form>
+  );
+
+  const themeButton = (
+    <button
+      onClick={toggle}
+      aria-label="Changer de thème"
+      className="flex h-9 w-9 items-center justify-center rounded-md border border-accent/30 bg-surface-2 transition hover:border-accent"
+    >
+      {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
   );
 
   const authButton = user ? (
