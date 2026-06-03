@@ -10,8 +10,8 @@ export const Route = createFileRoute("/manga/$slug/$chapter")({
 
 type Direction = "vertical" | "horizontal";
 
-function loadSettings() {
-  if (typeof localStorage === "undefined") return { brightness: 100, direction: "vertical" as Direction };
+function loadSettings(): { brightness: number; direction: Direction } {
+  if (typeof localStorage === "undefined") return { brightness: 100, direction: "vertical" };
   const b = parseInt(localStorage.getItem("mv-reader-brightness") || "100");
   const d = (localStorage.getItem("mv-reader-direction") as Direction) || "vertical";
   return { brightness: isNaN(b) ? 100 : b, direction: d === "horizontal" ? "horizontal" : "vertical" };
