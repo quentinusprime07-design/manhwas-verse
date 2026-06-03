@@ -8,12 +8,19 @@ import { useLibrary, useHistory, type Manga } from "@/hooks/use-library";
 import { genres, slugify } from "@/lib/mv";
 
 export const Route = createFileRoute("/")({
+  validateSearch: (s: Record<string, unknown>): { q?: string } => ({
+    q: typeof s.q === "string" && s.q.trim() ? s.q : undefined,
+  }),
   component: Home,
 });
+
+const normalize = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 function Home() {
   const { data: lib = [], isLoading } = useLibrary();
   const { data: history = [] } = useHistory();
+  const { q } = Route.useSearch();
 
   // Hero rotatif
   const heroes = lib.slice(0, 5);
@@ -37,8 +44,46 @@ function Home() {
   const news = lib.filter((m) => m.is_new).slice(0, 12);
   const top10 = [...lib].sort((a, b) => b.stars - a.stars).slice(0, 10);
 
+  // Résultats de recherche
+  const results = q
+    ? lib.filter((m) => {
+        const nq = normalize(q);
+        return normalize(m.title).includes(nq) || normalize(m.genre).includes(nq);
+      })
+    : null;
+
   if (isLoading) {
     return <HomeSkeleton />;
+  }
+
+  if (results) {
+    return (
+      <div className="min-h-screen pb-12">
+        <section className="px-5 py-6">
+          <h1 className="mb-1 text-xl font-black">Recherche</h1>
+          <p className="mb-5 text-sm text-muted-foreground">
+            {results.length} résultat{results.length > 1 ? "s" : ""} pour «&nbsp;{q}&nbsp;»
+          </p>
+          {results.length === 0 ? (
+            <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted-foreground">
+              Aucun manhwa trouvé. Essaie un autre titre ou genre.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {results.map((m) => (
+                <div key={m.id} className="mx-auto">
+                  <MangaCard manga={m} />
+                </div>
+              ))}
+            </div>
+          )}
+          <Link to="/" search={{}} className="mt-6 inline-flex text-sm text-mv-pink hover:underline">
+            ← Retour à l'accueil
+          </Link>
+        </section>
+        <Footer />
+      </div>
+    );
   }
 
   return (

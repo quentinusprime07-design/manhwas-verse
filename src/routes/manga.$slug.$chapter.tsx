@@ -1,16 +1,27 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { useLibrary, useSaveProgress } from "@/hooks/use-library";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, X } from "lucide-react";
+import { useLibrary, useSaveProgress, useHistory } from "@/hooks/use-library";
 import { slugify } from "@/lib/mv";
 
 export const Route = createFileRoute("/manga/$slug/$chapter")({
   component: Reader,
 });
 
+type Direction = "vertical" | "horizontal";
+
+function loadSettings(): { brightness: number; direction: Direction } {
+  if (typeof localStorage === "undefined") return { brightness: 100, direction: "vertical" };
+  const b = parseInt(localStorage.getItem("mv-reader-brightness") || "100");
+  const d = (localStorage.getItem("mv-reader-direction") as Direction) || "vertical";
+  return { brightness: isNaN(b) ? 100 : b, direction: d === "horizontal" ? "horizontal" : "vertical" };
+}
+
 function Reader() {
   const { slug, chapter } = Route.useParams();
   const idx = Math.max(0, parseInt(chapter) - 1);
   const { data: lib = [] } = useLibrary();
+  const { data: history = [] } = useHistory();
   const manga = lib.find((m) => slugify(m.title) === slug) ?? null;
   const save = useSaveProgress();
 
@@ -21,8 +32,36 @@ function Reader() {
   const [loadedCount, setLoadedCount] = useState(0);
   const [ready, setReady] = useState(false);
 
+  // Paramètres de lecture
+  const initial = useMemo(loadSettings, []);
+  const [brightness, setBrightness] = useState(initial.brightness);
+  const [direction, setDirection] = useState<Direction>(initial.direction);
+  const [showSettings, setShowSettings] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(0);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
+  const resumedRef = useRef(false);
+
+  // Marque-page sauvegardé pour ce chapitre
+  const savedPage = useMemo(() => {
+    if (!manga) return 0;
+    const row = history.find((h) => h.manga_id === manga.id);
+    if (row && row.chapter_index === idx) return row.page_index ?? 0;
+    return 0;
+  }, [history, manga, idx]);
+
   useEffect(() => {
-    if (manga) save.mutate({ mangaId: manga.id, chapterIndex: idx });
+    localStorage.setItem("mv-reader-brightness", String(brightness));
+  }, [brightness]);
+  useEffect(() => {
+    localStorage.setItem("mv-reader-direction", direction);
+  }, [direction]);
+
+  // Enregistrer chapitre dès l'ouverture
+  useEffect(() => {
+    if (manga) save.mutate({ mangaId: manga.id, chapterIndex: idx, pageIndex: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [manga?.id, idx]);
 
@@ -30,7 +69,23 @@ function Reader() {
     window.scrollTo(0, 0);
     setLoadedCount(0);
     setReady(false);
+    resumedRef.current = false;
   }, [idx, slug]);
+
+  // Plein écran natif
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      containerRef.current?.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  };
 
   // Précharger toutes les images du chapitre avant l'affichage
   useEffect(() => {
@@ -51,7 +106,6 @@ function Reader() {
       img.src = u;
       return img;
     });
-    // Sécurité : afficher après 15s même si certaines images traînent
     const timeout = window.setTimeout(() => !cancelled && setReady(true), 15000);
     return () => {
       cancelled = true;
@@ -63,7 +117,45 @@ function Reader() {
     };
   }, [urls.join("|")]);
 
-  // Précharger le chapitre suivant en arrière-plan
+  // Reprendre à la page sauvegardée
+  useEffect(() => {
+    if (!ready || resumedRef.current || savedPage <= 0) return;
+    resumedRef.current = true;
+    const el = pageRefs.current[savedPage];
+    if (el) {
+      requestAnimationFrame(() =>
+        el.scrollIntoView({ behavior: "auto", block: "start", inline: "start" }),
+      );
+    }
+  }, [ready, savedPage]);
+
+  // Suivre la page courante et sauvegarder (marque-page)
+  useEffect(() => {
+    if (!ready || !urls.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .map((e) => Number((e.target as HTMLElement).dataset.page));
+        if (visible.length) setCurrentPage(Math.min(...visible));
+      },
+      { threshold: 0.5 },
+    );
+    pageRefs.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, [ready, urls.length]);
+
+  // Sauvegarde différée de la page
+  useEffect(() => {
+    if (!ready || !manga) return;
+    const t = setTimeout(() => {
+      save.mutate({ mangaId: manga.id, chapterIndex: idx, pageIndex: currentPage });
+    }, 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, ready, manga?.id, idx]);
+
+  // Précharger le chapitre suivant
   useEffect(() => {
     const next = chapters[idx + 1]?.urls ?? [];
     next.slice(0, 5).forEach((u) => {
@@ -79,48 +171,114 @@ function Reader() {
   const pct = total ? Math.round((loadedCount / total) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-[oklch(0.08_0.02_280)]">
+    <div ref={containerRef} className="min-h-screen bg-[oklch(0.08_0.02_280)]">
       <div className="sticky top-14 z-40 flex items-center gap-3 border-b border-mv-purple/15 bg-background/95 px-4 py-2 backdrop-blur">
         <Link to="/manga/$slug" params={{ slug }} className="text-xs text-muted-foreground hover:text-foreground">
           ← Retour
         </Link>
-        <span className="text-sm font-bold">{manga.title}</span>
-        <span className="ml-auto text-xs text-muted-foreground">
-          Chapitre {idx + 1} / {chapters.length}
+        <span className="truncate text-sm font-bold">{manga.title}</span>
+        <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">
+          Ch. {idx + 1}/{chapters.length}
+          {ready && total > 0 ? ` · p.${currentPage + 1}/${total}` : ""}
         </span>
+        <button
+          onClick={() => setShowSettings((s) => !s)}
+          aria-label="Paramètres de lecture"
+          className="grid h-8 w-8 place-items-center rounded-md border border-mv-purple/30 bg-mv-purple/10 hover:bg-mv-purple/20"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
+        <button
+          onClick={toggleFullscreen}
+          aria-label="Plein écran"
+          className="grid h-8 w-8 place-items-center rounded-md border border-mv-purple/30 bg-mv-purple/10 hover:bg-mv-purple/20"
+        >
+          {fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+        </button>
       </div>
+
+      {/* Panneau de paramètres */}
+      {showSettings && (
+        <div className="sticky top-[6.25rem] z-30 mx-auto max-w-md rounded-b-xl border border-mv-purple/20 bg-surface/95 p-4 shadow-card backdrop-blur">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-sm font-bold">Paramètres de lecture</span>
+            <button onClick={() => setShowSettings(false)} className="text-muted-foreground hover:text-foreground">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mb-4">
+            <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <Sun className="h-3.5 w-3.5" /> Luminosité — {brightness}%
+            </label>
+            <input
+              type="range"
+              min={30}
+              max={130}
+              value={brightness}
+              onChange={(e) => setBrightness(Number(e.target.value))}
+              className="w-full accent-mv-pink"
+            />
+          </div>
+
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">Sens de lecture</span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setDirection("vertical")}
+                className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${direction === "vertical" ? "border-mv-pink bg-mv-pink/15 text-mv-pink" : "border-border bg-surface-2 text-muted-foreground"}`}
+              >
+                <ArrowDown className="h-3.5 w-3.5" /> Vertical
+              </button>
+              <button
+                onClick={() => setDirection("horizontal")}
+                className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${direction === "horizontal" ? "border-mv-pink bg-mv-pink/15 text-mv-pink" : "border-border bg-surface-2 text-muted-foreground"}`}
+              >
+                <ArrowRight className="h-3.5 w-3.5" /> Horizontal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {total > 0 && !ready && (
         <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">
-          <div className="text-sm font-bold text-foreground">
-            Chargement du chapitre {idx + 1}…
-          </div>
+          <div className="text-sm font-bold text-foreground">Chargement du chapitre {idx + 1}…</div>
           <div className="text-xs text-muted-foreground">
             {loadedCount} / {total} pages ({pct}%)
           </div>
           <div className="h-2 w-full max-w-md overflow-hidden rounded-full bg-mv-purple/15">
-            <div
-              className="h-full bg-brand-gradient transition-all duration-200"
-              style={{ width: `${pct}%` }}
-            />
+            <div className="h-full bg-brand-gradient transition-all duration-200" style={{ width: `${pct}%` }} />
           </div>
-          <button
-            onClick={() => setReady(true)}
-            className="mt-2 text-xs text-muted-foreground underline hover:text-foreground"
-          >
+          <button onClick={() => setReady(true)} className="mt-2 text-xs text-muted-foreground underline hover:text-foreground">
             Afficher maintenant
           </button>
         </div>
       )}
 
       {total > 0 && ready && (
-        <div className="flex flex-col items-center gap-0.5 py-4">
+        <div
+          style={{ filter: `brightness(${brightness}%)` }}
+          className={
+            direction === "horizontal"
+              ? "flex snap-x snap-mandatory overflow-x-auto py-4"
+              : "flex flex-col items-center gap-0.5 py-4"
+          }
+        >
           {urls.map((u, i) => (
             <img
               key={i}
+              ref={(el) => {
+                pageRefs.current[i] = el;
+              }}
+              data-page={i}
               src={u}
               alt={`page ${i + 1}`}
-              className="w-full max-w-[800px]"
+              className={
+                direction === "horizontal"
+                  ? "h-[calc(100vh-8rem)] w-auto max-w-none flex-shrink-0 snap-center object-contain"
+                  : "w-full max-w-[800px]"
+              }
               referrerPolicy="no-referrer"
             />
           ))}
