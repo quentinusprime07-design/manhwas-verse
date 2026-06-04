@@ -19,11 +19,33 @@ import { SearchDialog } from "@/components/SearchDialog";
 export function Navbar() {
   const { user, isAdmin, signOut } = useAuth();
   const { theme, toggle } = useTheme();
-  const navigate = useNavigate();
-  const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const close = () => setOpen(false);
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+      }
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+        if (
+          tag === "input" ||
+          tag === "textarea" ||
+          tag === "select" ||
+          (e.target as HTMLElement)?.isContentEditable
+        )
+          return;
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    document.addEventListener("keydown", down);
+    return () => document.removeEventListener("keydown", down);
+  }, []);
 
   const navLinks = (
     <>
@@ -71,45 +93,6 @@ export function Navbar() {
     </>
   );
 
-  const runSearch = (value: string) => {
-    setQ(value);
-    const trimmed = value.trim();
-    navigate({
-      to: "/",
-      search: (trimmed ? { q: trimmed } : {}) as never,
-      replace: true,
-    });
-  };
-
-  const searchForm = (
-    <form
-      className="flex items-center gap-2 rounded-md border border-accent/20 bg-surface-2 px-2.5 py-1.5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        runSearch(q);
-        close();
-      }}
-    >
-      <Search className="h-3 w-3 text-muted-foreground" />
-      <input
-        value={q}
-        onChange={(e) => runSearch(e.target.value)}
-        placeholder="Rechercher…"
-        className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
-      />
-      {q && (
-        <button
-          type="button"
-          onClick={() => runSearch("")}
-          aria-label="Effacer"
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <X className="h-3 w-3" />
-        </button>
-      )}
-    </form>
-  );
-
   const themeButton = (
     <button
       onClick={toggle}
@@ -138,6 +121,29 @@ export function Navbar() {
     >
       <UserIcon className="h-3 w-3" /> Connexion
     </Link>
+  );
+
+  const desktopSearchTrigger = (
+    <button
+      onClick={() => setSearchOpen(true)}
+      className="hidden w-44 items-center gap-2 rounded-md border border-accent/20 bg-surface-2 px-2.5 py-1.5 text-xs text-muted-foreground transition hover:border-accent/40 hover:text-foreground md:flex"
+    >
+      <Search className="h-3 w-3 shrink-0" />
+      <span className="flex-1 text-left">Rechercher…</span>
+      <kbd className="hidden rounded bg-accent/20 px-1 py-0.5 text-[10px] font-mono text-muted-foreground lg:inline">
+        /
+      </kbd>
+    </button>
+  );
+
+  const mobileSearchTrigger = (
+    <button
+      onClick={() => setSearchOpen(true)}
+      className="flex h-9 w-9 items-center justify-center rounded-md border border-accent/30 bg-surface-2 md:hidden"
+      aria-label="Rechercher"
+    >
+      <Search className="h-4 w-4" />
+    </button>
   );
 
   return (
