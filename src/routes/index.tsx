@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Search, ArrowLeft } from "lucide-react";
 import { MangaCard } from "@/components/MangaCard";
 import { HomeSkeleton } from "@/components/MangaCardSkeleton";
 import { Reveal } from "@/components/Reveal";
