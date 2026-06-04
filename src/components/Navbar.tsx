@@ -1,8 +1,20 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
-import { Search, Heart, BookOpen, User as UserIcon, LogOut, Shield, Menu, X, Sun, Moon } from "lucide-react";
-import { useState } from "react";
+import {
+  Search,
+  Heart,
+  BookOpen,
+  User as UserIcon,
+  LogOut,
+  Shield,
+  Menu,
+  X,
+  Sun,
+  Moon,
+} from "lucide-react";
+import { useState, useEffect } from "react";
+import { SearchDialog } from "@/components/SearchDialog";
 
 export function Navbar() {
   const { user, isAdmin, signOut } = useAuth();
