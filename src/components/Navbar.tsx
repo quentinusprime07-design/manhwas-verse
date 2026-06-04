@@ -163,7 +163,7 @@ export function Navbar() {
       {open && (
         <>
           <div
-            className="fixed inset-0 top-14 z-40 bg-black/50 backdrop-blur-sm md:hidden"
+            className="fixed inset-0 top-14 z-40 bg-black/50 md:hidden"
             onClick={close}
           />
           <div className="animate-in slide-in-from-top-2 fade-in relative z-50 flex flex-col gap-4 border-t border-accent/20 bg-[oklch(0.15_0.025_280)] px-4 py-4 duration-200 md:hidden">
