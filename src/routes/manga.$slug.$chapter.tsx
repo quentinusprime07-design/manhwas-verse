@@ -171,7 +171,14 @@ function Reader() {
   const pct = total ? Math.round((loadedCount / total) * 100) : 0;
 
   return (
-    <div ref={containerRef} className="min-h-screen bg-[oklch(0.08_0.02_280)]">
+    <div
+      ref={containerRef}
+      className={
+        fullscreen
+          ? "h-screen overflow-y-auto bg-[oklch(0.08_0.02_280)]"
+          : "min-h-screen bg-[oklch(0.08_0.02_280)]"
+      }
+    >
       <div className="sticky top-14 z-40 flex items-center gap-3 border-b border-mv-purple/15 bg-background/95 px-4 py-2 backdrop-blur">
         <Link to="/manga/$slug" params={{ slug }} className="text-xs text-muted-foreground hover:text-foreground">
           ← Retour
