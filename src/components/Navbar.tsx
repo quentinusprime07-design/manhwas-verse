@@ -187,11 +187,12 @@ export function Navbar() {
           />
           <div className="animate-in slide-in-from-top-2 fade-in relative z-50 flex flex-col gap-4 border-t border-accent/20 bg-[oklch(0.15_0.025_280)] px-4 py-4 duration-200 md:hidden">
             <div className="flex flex-col gap-3">{navLinks}</div>
-            {searchForm}
             {authButton}
           </div>
         </>
       )}
+
+      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
     </nav>
   );
 }
