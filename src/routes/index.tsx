@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Search, ArrowLeft } from "lucide-react";
 import { MangaCard } from "@/components/MangaCard";
 import { HomeSkeleton } from "@/components/MangaCardSkeleton";
 import { Reveal } from "@/components/Reveal";
@@ -59,14 +60,27 @@ function Home() {
   if (results) {
     return (
       <div className="min-h-screen pb-12">
+        <section className="relative overflow-hidden border-b border-accent/20 bg-hero-gradient px-5 py-8">
+          <div className="relative z-10 flex flex-col items-start gap-2">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Search className="h-4 w-4" />
+              <span>Recherche</span>
+            </div>
+            <h1 className="text-2xl font-black sm:text-3xl">« {q} »</h1>
+            <p className="text-sm text-muted-foreground">
+              {results.length} résultat{results.length > 1 ? "s" : ""}
+            </p>
+          </div>
+        </section>
+
         <section className="px-5 py-6">
-          <h1 className="mb-1 text-xl font-black">Recherche</h1>
-          <p className="mb-5 text-sm text-muted-foreground">
-            {results.length} résultat{results.length > 1 ? "s" : ""} pour «&nbsp;{q}&nbsp;»
-          </p>
           {results.length === 0 ? (
-            <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted-foreground">
-              Aucun manhwa trouvé. Essaie un autre titre ou genre.
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-border bg-surface p-12 text-center">
+              <Search className="h-10 w-10 text-muted-foreground/40" />
+              <div>
+                <p className="text-sm font-medium">Aucun manhwa trouvé</p>
+                <p className="text-xs text-muted-foreground">Essaie un autre titre ou genre.</p>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -77,8 +91,12 @@ function Home() {
               ))}
             </div>
           )}
-          <Link to="/" search={{}} className="mt-6 inline-flex text-sm text-mv-pink hover:underline">
-            ← Retour à l'accueil
+          <Link
+            to="/"
+            search={{}}
+            className="mt-6 inline-flex items-center gap-1 text-sm text-mv-pink hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Retour à l'accueil
           </Link>
         </section>
         <Footer />
