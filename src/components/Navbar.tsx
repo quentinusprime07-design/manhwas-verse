@@ -158,12 +158,13 @@ export function Navbar() {
           {navLinks}
         </ul>
 
-        <div className="hidden w-44 md:block">{searchForm}</div>
+        {desktopSearchTrigger}
         <div className="hidden md:block">{themeButton}</div>
         <div className="hidden md:block">{authButton}</div>
 
         {/* Mobile controls */}
         <div className="ml-auto flex items-center gap-2 md:hidden">
+          {mobileSearchTrigger}
           {themeButton}
           <button
             onClick={() => setOpen((o) => !o)}
