@@ -33,11 +33,14 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
+  const safeMessage = import.meta.env.PROD
+    ? "Veuillez réessayer ou revenir à l'accueil."
+    : error.message;
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold">Une erreur est survenue</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{error.message}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{safeMessage}</p>
         <button
           onClick={() => {
             router.invalidate();
