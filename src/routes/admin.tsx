@@ -5,7 +5,7 @@ import { Plus, Pencil, Trash2, X, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useLibrary, type Manga } from "@/hooks/use-library";
-import { supabase } from "@/integrations/supabase/client";
+import { upsertManga, deleteManga } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { genres, slugify } from "@/lib/mv";
@@ -45,24 +45,19 @@ function Admin() {
 
   const save = useMutation({
     mutationFn: async (f: FormState) => {
-      const payload = {
-        title: f.title.trim(),
-        genre: f.genre,
-        stars: Number(f.stars) || 0,
-        col: Number(f.col) || 0,
-        cover: f.cover.trim() || null,
-        is_new: f.is_new,
-        chapters: f.chapters as unknown as never,
-        updated_at: new Date().toISOString(),
-      };
-      if (!payload.title) throw new Error("Titre requis");
-      if (f.id) {
-        const { error } = await supabase.from("library").update(payload).eq("id", f.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("library").insert(payload);
-        if (error) throw error;
-      }
+      if (!f.title.trim()) throw new Error("Titre requis");
+      await upsertManga({
+        data: {
+          id: f.id,
+          title: f.title.trim(),
+          genre: f.genre,
+          stars: Number(f.stars) || 0,
+          col: Number(f.col) || 0,
+          cover: f.cover.trim() || null,
+          is_new: f.is_new,
+          chapters: f.chapters,
+        },
+      });
     },
     onSuccess: () => {
       toast.success("Enregistré");
@@ -74,8 +69,7 @@ function Admin() {
 
   const del = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("library").delete().eq("id", id);
-      if (error) throw error;
+      await deleteManga({ data: { id } });
     },
     onSuccess: () => {
       toast.success("Supprimé");
