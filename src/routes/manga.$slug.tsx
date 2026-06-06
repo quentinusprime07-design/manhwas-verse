@@ -92,6 +92,8 @@ function MangaPage() {
           ))}
         </div>
       )}
+
+      <MangaReviews mangaId={manga.id} />
     </div>
   );
 }
