@@ -4,6 +4,7 @@ import { useLibrary, useFavorites, useToggleFavorite } from "@/hooks/use-library
 import { slugify, cardColors } from "@/lib/mv";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
+import { MangaReviews } from "@/components/MangaReviews";
 
 export const Route = createFileRoute("/manga/$slug")({
   component: MangaPage,
