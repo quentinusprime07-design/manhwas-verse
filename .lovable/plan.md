@@ -1,47 +1,66 @@
-## Ce que j'ai lu dans ton fichier
+# Commentaires & avis sur les manhwas
 
-Fichier monolithique de 2560 lignes : un lecteur de manhwa avec hero, ligne "Continuer", nouveautés, lignes par genre, classement, page Lecteur (sélecteur de chapitres, nav prev/next), Favoris, Historique, Profil, Auth (email + Google) et **mode admin** (création/édition/suppression de manhwas, import groupé d'URLs de chapitres). Données dans Supabase : tables `library` (catalogue global) et `profiles` (favoris + historique par utilisateur).
+Permettre aux lecteurs de laisser un avis noté (1 à 5 étoiles) + un commentaire texte sur chaque manhwa, et d'afficher la note moyenne de la communauté.
 
-## Remarques importantes à te dire d'abord
+## Ce que ça donne pour l'utilisateur
 
-1. **Sécurité — la table `library` est globale et écrite directement depuis le navigateur.** Avec les RLS actuelles probables, n'importe qui peut modifier le catalogue. Il faut une vraie séparation admin (rôle `admin` dans une table `user_roles`, pas un `localStorage.mv_admin`).
-2. **`isAdmin = localStorage.getItem('mv_admin')`** — contournable en une ligne dans la console. À remplacer par un check serveur.
-3. **Clés Supabase en dur** dans le HTML — on bascule sur **Lovable Cloud** (intégré, pas de clés à gérer).
-4. **`signInWithOAuth('google')`** direct — sur Lovable Cloud il faut passer par le broker Lovable (`lovable.auth.signInWithOAuth`).
-5. **`saveLibToCloud` upsert TOUS les manhwas à chaque sauvegarde** — très inefficace, à remplacer par un upsert ciblé.
-6. **Tout dans un seul fichier** — pas de routes (les "pages" sont des `<div class="page">` togglés). On va vraiment router avec TanStack Router.
+Sur la page d'un manhwa (`/manga/$slug`), une nouvelle section « Avis de la communauté » apparaît sous la liste des chapitres :
 
-## Plan de reconstruction (par étapes)
+```text
+┌──────────────────────────────────────────┐
+│  Avis de la communauté                     │
+│  ★★★★☆  4.2  · 37 avis                      │
+│                                            │
+│  [ Donne ton avis ]   (si connecté)        │
+│   ★★★★★  ┌──────────────────────────┐      │
+│          │ Écris ton commentaire... │      │
+│          └──────────────────────────┘      │
+│                          [ Publier ]       │
+│                                            │
+│  ── Lecteur123 · ★★★★★ · il y a 2j ──      │
+│  « Une pépite, l'arc final est dingue. »   │
+│  ── Manhwafan · ★★★★☆ · il y a 5j ──       │
+│  « Bon début mais ça traîne au milieu. »   │
+└──────────────────────────────────────────┘
+```
 
-Étape 1 — Fondations (cette étape)
-- Activer Lovable Cloud
-- Créer le design system (couleurs `--acc #ff3b5c`, `--acc2 #7c5cfc`, fond `#0a0a0f`) dans `src/styles.css` en tokens `oklch`
-- Layout racine avec navbar (logo dégradé, recherche, bouton compte)
-- Routes : `/`, `/manga/$slug`, `/manga/$slug/$chapter`, `/favoris`, `/historique`, `/profil`, `/admin`, `/login`
-- Schéma DB : `library` (avec colonne `owner` ou public read), `profiles`, `favorites`, `reading_history`, `user_roles` + RLS propres
-- Auth email/password + Google via le broker Lovable
-
-Étape 2 — Catalogue + Lecteur
-- Page d'accueil : hero rotatif, "Continuer la lecture", "Nouveautés", lignes par genre, classement Top 10
-- Page manga (détails + liste chapitres)
-- Lecteur : scroll vertical, sélecteur de chapitres, nav prev/next, sauvegarde de progression
-
-Étape 3 — Compte utilisateur
-- Favoris (toggle ❤️ sur les cartes)
-- Historique avec barre de progression
-- Page Profil
-
-Étape 4 — Admin
-- Page `/admin` protégée par le rôle `admin` (vérif serveur)
-- Formulaire add/edit manhwa + import groupé d'URLs
+- **Note moyenne** + nombre d'avis affichés en haut de la section (et aussi en badge sur la page).
+- **Un avis par utilisateur et par manhwa** : si on a déjà noté, le formulaire se pré-remplit pour modifier son avis.
+- Les **visiteurs non connectés** voient les avis mais ont un bouton « Connecte-toi pour donner ton avis ».
+- Chacun peut **supprimer son propre avis**.
 
 ## Détails techniques
 
-- Lectures côté client via `@/integrations/supabase/client` pour les données publiques (catalogue) ; écritures admin et données utilisateur via `createServerFn` avec `requireSupabaseAuth`
-- Images couvertures : `<img loading="lazy">` avec fallback coloré comme dans l'original
-- TanStack Query partout pour le cache, invalidation après mutation
-- `react-router-dom` interdit — uniquement `@tanstack/react-router`
+### Base de données — nouvelle table `reviews`
+- Colonnes métier : `manga_id` (réf. library), `user_id`, `rating` (entier 1–5), `comment` (texte, max 1000), `username` (dénormalisé pour l'affichage public sans exposer la table profiles).
+- Contrainte d'unicité `(user_id, manga_id)` → un seul avis par personne et par manhwa.
+- Validation du `rating` (1–5) et longueur du commentaire via trigger (pas de CHECK avec fonctions non-immutables).
+- `created_at` / `updated_at` + trigger `touch_updated_at`.
 
-## Question
+### Sécurité (RLS)
+- **Lecture publique** : tout le monde (anon + authenticated) peut lire les avis → grant `SELECT` à `anon` et `authenticated`.
+- **Écriture** : insert/update/delete réservés à `authenticated` et uniquement sur sa propre ligne (`auth.uid() = user_id`).
+- Grant `ALL` à `service_role`.
 
-Je commence par l'**Étape 1** (fondations + Cloud + design system + routes vides + schéma DB) ? Les étapes suivantes viendront ensuite, pour pouvoir tester au fur et à mesure.
+### Lecture des données
+- La note moyenne et la liste d'avis sont publiques → lecture via le client navigateur (`supabase.from("reviews")`), comme `useLibrary`.
+- Nouveau hook `src/hooks/use-reviews.tsx` :
+  - `useReviews(mangaId)` — liste des avis triés par date.
+  - `useMyReview(mangaId)` — l'avis de l'utilisateur courant.
+  - `useUpsertReview()` — créer/modifier (renseigne `username` depuis le profil).
+  - `useDeleteReview()` — supprimer son avis.
+  - invalidation TanStack Query après mutation.
+
+### UI
+- Nouveau composant `src/components/MangaReviews.tsx` (formulaire étoiles + liste), intégré dans `src/routes/manga.$slug.tsx`.
+- Composant `StarRating` réutilisable (affichage + saisie interactive) stylé avec les tokens existants (`mv-gold`, `mv-pink`).
+- Affichage de la note moyenne communauté en plus de `manga.stars` dans l'en-tête de la page manhwa.
+- Toasts `sonner` pour les retours (publié, supprimé, erreur).
+
+### Validation
+- Côté client : `rating` 1–5 obligatoire, `comment` borné à 1000 caractères (zod).
+- Côté base : trigger de validation en garde-fou.
+
+## Hors périmètre (pour plus tard)
+- Modération admin des avis, signalement, réponses imbriquées, likes sur les avis.
+- Recalcul automatique de `library.stars` à partir des avis (on garde la note éditoriale séparée de la note communauté).
