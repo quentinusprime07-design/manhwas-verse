@@ -248,9 +248,18 @@ function Admin() {
                 <td className="p-3">{m.is_new ? "✓" : ""}</td>
                 <td className="p-3">
                   <div className="flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title="Importer les chapitres (anime-sama)"
+                      onClick={() => setImp({ manga: m, title: m.title.replace(/\s+/g, "-") })}
+                    >
+                      <DownloadCloud className="h-4 w-4 text-mv-pink" />
+                    </Button>
                     <Button size="sm" variant="ghost" onClick={() => openEdit(m)}>
                       <Pencil className="h-4 w-4" />
                     </Button>
+
                     <Button
                       size="sm"
                       variant="ghost"
