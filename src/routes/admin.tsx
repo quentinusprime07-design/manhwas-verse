@@ -45,6 +45,55 @@ function Admin() {
   const [filter, setFilter] = useState("");
   const [bulk, setBulk] = useState("");
 
+  // Auto-import (anime-sama) state
+  const [imp, setImp] = useState<{ manga: Manga; title: string } | null>(null);
+  const [impBusy, setImpBusy] = useState(false);
+  const [impProgress, setImpProgress] = useState<{ done: number; total: number } | null>(null);
+
+  const runImport = async () => {
+    if (!imp) return;
+    const title = imp.title.trim();
+    if (!title) return toast.error("Indique le titre anime-sama");
+    setImpBusy(true);
+    setImpProgress({ done: 0, total: 0 });
+    try {
+      const { count } = await detectChapterCount({ data: { title } });
+      setImpProgress({ done: 0, total: count });
+      const STEP = 20;
+      const all: Array<{ urls: string[] }> = [];
+      for (let start = 1; start <= count; start += STEP) {
+        const end = Math.min(start + STEP - 1, count);
+        const { chapters } = await probeChapterRange({ data: { title, start, end } });
+        for (const c of chapters) all.push({ urls: c.urls });
+        setImpProgress({ done: end, total: count });
+      }
+      const withPages = all.filter((c) => c.urls.length > 0);
+      await upsertManga({
+        data: {
+          id: imp.manga.id,
+          title: imp.manga.title,
+          genre: imp.manga.genre,
+          stars: Number(imp.manga.stars) || 0,
+          col: Number(imp.manga.col) || 0,
+          cover: imp.manga.cover || null,
+          is_new: imp.manga.is_new,
+          chapters: withPages,
+        },
+      });
+      const totalPages = withPages.reduce((n, c) => n + c.urls.length, 0);
+      toast.success(`${withPages.length} chapitre(s) · ${totalPages} page(s) importés`);
+      qc.invalidateQueries({ queryKey: ["library"] });
+      setImp(null);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setImpBusy(false);
+      setImpProgress(null);
+    }
+  };
+
+
+
   const save = useMutation({
     mutationFn: async (f: FormState) => {
       if (!f.title.trim()) throw new Error("Titre requis");
