@@ -444,6 +444,82 @@ function Admin() {
           </div>
         </div>
       )}
+
+      {imp && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4"
+          onClick={() => !impBusy && setImp(null)}
+        >
+          <div
+            className="my-8 w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-black">Import auto — anime-sama</h2>
+              <button
+                onClick={() => !impBusy && setImp(null)}
+                className="rounded p-1 hover:bg-muted disabled:opacity-50"
+                disabled={impBusy}
+                aria-label="Fermer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mb-3 text-xs text-muted-foreground">
+              Titre tel qu'il apparaît dans l'URL anime-sama
+              (ex. <code className="rounded bg-muted px-1">Eleceed</code>,{" "}
+              <code className="rounded bg-muted px-1">Solo-Leveling</code>).
+              Les chapitres et pages sont détectés automatiquement.
+            </p>
+
+            <label className="text-sm">
+              <span className="mb-1 block text-muted-foreground">Titre anime-sama</span>
+              <Input
+                value={imp.title}
+                disabled={impBusy}
+                onChange={(e) => setImp({ ...imp, title: e.target.value })}
+              />
+            </label>
+
+            {impProgress && (
+              <div className="mt-4">
+                <div className="mb-1 flex justify-between text-xs text-muted-foreground">
+                  <span>
+                    {impProgress.total
+                      ? `Chapitre ${impProgress.done}/${impProgress.total}`
+                      : "Détection des chapitres…"}
+                  </span>
+                  {impProgress.total > 0 && (
+                    <span>{Math.round((impProgress.done / impProgress.total) * 100)}%</span>
+                  )}
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+                  <div
+                    className="h-full bg-brand-gradient transition-all"
+                    style={{
+                      width: impProgress.total
+                        ? `${(impProgress.done / impProgress.total) * 100}%`
+                        : "30%",
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="mt-6 flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setImp(null)} disabled={impBusy}>
+                Annuler
+              </Button>
+              <Button onClick={runImport} disabled={impBusy} className="gap-1">
+                <DownloadCloud className="h-4 w-4" />
+                {impBusy ? "Import en cours…" : "Importer"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
+
 }
