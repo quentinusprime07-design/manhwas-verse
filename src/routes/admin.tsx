@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, X, Upload } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Upload, DownloadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useLibrary, type Manga } from "@/hooks/use-library";
 import { upsertManga, deleteManga } from "@/lib/admin.functions";
+import { detectChapterCount, probeChapterRange } from "@/lib/import.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { genres, slugify } from "@/lib/mv";
+
 
 export const Route = createFileRoute("/admin")({
   component: Admin,
