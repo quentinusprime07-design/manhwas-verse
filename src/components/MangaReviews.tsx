@@ -119,7 +119,7 @@ export function MangaReviews({ mangaId }: { mangaId: string }) {
                 <span className="text-xs text-muted-foreground">
                   {timeAgo(r.updated_at)}
                 </span>
-                {user?.id === r.user_id && (
+                {r.is_owner && (
                   <button
                     onClick={() => del.mutate(mangaId)}
                     disabled={del.isPending}

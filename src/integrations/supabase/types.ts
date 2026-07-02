@@ -211,12 +211,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
+      get_reviews: {
+        Args: { _manga_id: string }
+        Returns: {
+          comment: string
+          created_at: string
+          id: string
+          is_owner: boolean
+          manga_id: string
+          rating: number
+          updated_at: string
+          username: string
+        }[]
       }
     }
     Enums: {
