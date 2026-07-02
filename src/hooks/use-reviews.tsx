@@ -6,17 +6,19 @@ import { toast } from "sonner";
 export type Review = {
   id: string;
   manga_id: string;
-  user_id: string;
   username: string | null;
   rating: number;
   comment: string | null;
   created_at: string;
   updated_at: string;
+  is_owner: boolean;
 };
 
-// La table `reviews` n'est pas encore dans les types générés : on caste le client.
+// La table `reviews` et la fonction `get_reviews` ne sont pas dans les types
+// générés : on caste le client.
 const db = supabase as unknown as {
   from: (t: string) => any;
+  rpc: (fn: string, args?: Record<string, unknown>) => any;
 };
 
 export function useReviews(mangaId: string | undefined) {
@@ -24,11 +26,10 @@ export function useReviews(mangaId: string | undefined) {
     queryKey: ["reviews", mangaId],
     enabled: !!mangaId,
     queryFn: async () => {
-      const { data, error } = await db
-        .from("reviews")
-        .select("*")
-        .eq("manga_id", mangaId)
-        .order("updated_at", { ascending: false });
+      // Lecture publique via une fonction sécurisée qui n'expose pas user_id.
+      const { data, error } = await db.rpc("get_reviews", {
+        _manga_id: mangaId,
+      });
       if (error) throw error;
       return (data ?? []) as Review[];
     },
