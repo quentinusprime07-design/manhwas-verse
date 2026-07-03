@@ -27,6 +27,14 @@ type FormState = {
   chapters: Array<{ urls: string[] }>;
 };
 
+type ImportSource = "auto" | "anime-sama" | "raijin-scans";
+
+const importSourceLabels: Record<ImportSource, string> = {
+  auto: "Auto",
+  "anime-sama": "Anime-Sama",
+  "raijin-scans": "Raijin Scans",
+};
+
 const emptyForm = (): FormState => ({
   title: "",
   genre: genres[0],
@@ -45,25 +53,31 @@ function Admin() {
   const [filter, setFilter] = useState("");
   const [bulk, setBulk] = useState("");
 
-  // Auto-import (anime-sama) state
-  const [imp, setImp] = useState<{ manga: Manga; title: string } | null>(null);
+  // Auto-import scans state
+  const [imp, setImp] = useState<{ manga: Manga; title: string; source: ImportSource } | null>(null);
   const [impBusy, setImpBusy] = useState(false);
   const [impProgress, setImpProgress] = useState<{ done: number; total: number } | null>(null);
 
   const runImport = async () => {
     if (!imp) return;
     const title = imp.title.trim();
-    if (!title) return toast.error("Indique le titre anime-sama");
+    if (!title) return toast.error("Indique le titre ou l'URL source");
     setImpBusy(true);
     setImpProgress({ done: 0, total: 0 });
     try {
-      const { count } = await detectChapterCount({ data: { title } });
+      const detected = await detectChapterCount({ data: { title, source: imp.source } });
+      if (!detected.count || !detected.source) {
+        toast.error(detected.error ?? "Aucun scan trouvé");
+        return;
+      }
+      const { count, source } = detected;
+      const sourceTitle = detected.title;
       setImpProgress({ done: 0, total: count });
       const STEP = 20;
       const all: Array<{ urls: string[] }> = [];
       for (let start = 1; start <= count; start += STEP) {
         const end = Math.min(start + STEP - 1, count);
-        const { chapters } = await probeChapterRange({ data: { title, start, end } });
+        const { chapters } = await probeChapterRange({ data: { title: sourceTitle, source, start, end } });
         for (const c of chapters) all.push({ urls: c.urls });
         setImpProgress({ done: end, total: count });
       }
@@ -81,7 +95,7 @@ function Admin() {
         },
       });
       const totalPages = withPages.reduce((n, c) => n + c.urls.length, 0);
-      toast.success(`${withPages.length} chapitre(s) · ${totalPages} page(s) importés`);
+      toast.success(`${withPages.length} chapitre(s) · ${totalPages} page(s) importés depuis ${importSourceLabels[source]}`);
       qc.invalidateQueries({ queryKey: ["library"] });
       setImp(null);
     } catch (e) {
@@ -251,8 +265,8 @@ function Admin() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      title="Importer les chapitres (anime-sama)"
-                      onClick={() => setImp({ manga: m, title: m.title.replace(/\s+/g, "-") })}
+                      title="Importer les chapitres"
+                      onClick={() => setImp({ manga: m, title: m.title, source: "auto" })}
                     >
                       <DownloadCloud className="h-4 w-4 text-mv-pink" />
                     </Button>
@@ -455,7 +469,7 @@ function Admin() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-black">Import auto — anime-sama</h2>
+              <h2 className="text-lg font-black">Import auto — scans</h2>
               <button
                 onClick={() => !impBusy && setImp(null)}
                 className="rounded p-1 hover:bg-muted disabled:opacity-50"
@@ -467,14 +481,25 @@ function Admin() {
             </div>
 
             <p className="mb-3 text-xs text-muted-foreground">
-              Titre tel qu'il apparaît dans l'URL anime-sama
-              (ex. <code className="rounded bg-muted px-1">Eleceed</code>,{" "}
-              <code className="rounded bg-muted px-1">Solo-Leveling</code>).
-              Les chapitres et pages sont détectés automatiquement.
+              Le mode auto essaie d'abord Anime-Sama, puis Raijin Scans. Tu peux aussi choisir un site précis.
             </p>
 
+            <label className="mb-3 block text-sm">
+              <span className="mb-1 block text-muted-foreground">Source</span>
+              <select
+                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                value={imp.source}
+                disabled={impBusy}
+                onChange={(e) => setImp({ ...imp, source: e.target.value as ImportSource })}
+              >
+                <option value="auto">Auto : Anime-Sama puis Raijin Scans</option>
+                <option value="anime-sama">Site 1 : Anime-Sama</option>
+                <option value="raijin-scans">Site 2 : Raijin Scans</option>
+              </select>
+            </label>
+
             <label className="text-sm">
-              <span className="mb-1 block text-muted-foreground">Titre anime-sama</span>
+              <span className="mb-1 block text-muted-foreground">Titre ou URL source</span>
               <Input
                 value={imp.title}
                 disabled={impBusy}
