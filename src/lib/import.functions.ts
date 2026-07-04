@@ -4,7 +4,25 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const ANIME_SAMA_BASE = "https://anime-sama.to/s2/scans";
 const RAIJIN_BASE = "https://raijin-scans.fr";
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+const UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
+
+// Realistic browser headers. When these server functions run on the Cloudflare
+// Worker runtime (preview/published), bare fetch subrequests to Cloudflare-
+// protected hosts like anime-sama get bot-challenged and return 403/HTML. Sending
+// a full browser fingerprint (UA + Accept + Referer + Sec-Fetch-*) lets the image
+// requests through the same way a real browser tab would.
+function imageHeaders(referer: string): Record<string, string> {
+  return {
+    "User-Agent": UA,
+    Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+    "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+    Referer: referer,
+    "Sec-Fetch-Dest": "image",
+    "Sec-Fetch-Mode": "no-cors",
+    "Sec-Fetch-Site": "same-origin",
+  };
+}
 
 const importSourceSchema = z.enum(["auto", "anime-sama", "raijin-scans"]);
 type ImportSource = z.infer<typeof importSourceSchema>;
