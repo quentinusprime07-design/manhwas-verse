@@ -46,9 +46,22 @@ function animeSamaPageUrl(title: string, chapter: number, page: number) {
 }
 
 async function headOk(url: string): Promise<boolean> {
+  // Use a ranged GET rather than HEAD: HEAD is frequently blocked by CDN/bot
+  // rules while a tiny ranged GET behaves like a normal image request. We only
+  // need the first byte to confirm the image exists.
   try {
-    const res = await fetch(url, { method: "HEAD", headers: { "User-Agent": UA } });
-    return res.ok && (res.headers.get("content-type") || "").startsWith("image");
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { ...imageHeaders(`${ANIME_SAMA_BASE}/`), Range: "bytes=0-0" },
+    });
+    if (!(res.status === 200 || res.status === 206)) {
+      // Drain the body so the connection can be reused/closed cleanly.
+      await res.body?.cancel();
+      return false;
+    }
+    const type = (res.headers.get("content-type") || "").toLowerCase();
+    await res.body?.cancel();
+    return type.startsWith("image") || type === "application/octet-stream";
   } catch {
     return false;
   }
