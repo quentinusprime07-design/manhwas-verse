@@ -316,6 +316,24 @@ export const probeChapterRange = createServerFn({ method: "POST" })
     const source = detected?.source ?? (data.source === "auto" ? "anime-sama" : data.source);
     const title = detected?.title ?? data.title;
 
+    // Phenix: resolve the chapter number -> chapterId map once, then fetch pages.
+    if (source === "phenix-scans") {
+      let resolved: { mangaId: string; chapters: PhenixChapter[] } | null = null;
+      for (const slug of phenixSlugCandidates(title)) {
+        resolved = await fetchPhenixChapters(slug);
+        if (resolved && resolved.chapters.length > 0) break;
+      }
+      const byNumber = new Map<number, string>((resolved?.chapters ?? []).map((c) => [c.number, c.id]));
+      const chapters = await Promise.all(
+        Array.from({ length: end - start + 1 }, (_, i) => start + i).map(async (chap) => {
+          const id = byNumber.get(chap);
+          const urls = id ? await fetchPhenixChapterImages(id) : [];
+          return { chapter: chap, urls };
+        }),
+      );
+      return { chapters, source, title };
+    }
+
     const chapters = await Promise.all(
       Array.from({ length: end - start + 1 }, (_, i) => start + i).map(async (chap) => {
         if (source === "raijin-scans") {
