@@ -27,12 +27,13 @@ type FormState = {
   chapters: Array<{ urls: string[] }>;
 };
 
-type ImportSource = "auto" | "anime-sama" | "raijin-scans";
+type ImportSource = "auto" | "anime-sama" | "raijin-scans" | "phenix-scans";
 
 const importSourceLabels: Record<ImportSource, string> = {
   auto: "Auto",
   "anime-sama": "Anime-Sama",
   "raijin-scans": "Raijin Scans",
+  "phenix-scans": "Phenix Scans",
 };
 
 const emptyForm = (): FormState => ({
