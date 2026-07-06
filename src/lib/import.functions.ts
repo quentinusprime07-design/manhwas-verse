@@ -196,11 +196,64 @@ async function detectRaijin(title: string): Promise<DetectedImport | null> {
   return null;
 }
 
+// ---- Phenix Scans (phenix-scans.co) ----
+// Phenix exposes a clean JSON API on api.phenix-scans.co that is NOT behind the
+// Cloudflare bot-wall (unlike the main site), so plain fetch works:
+//   /api/manga/{slug}                 -> manga info (contains internal id)
+//   /api/manga/{mangaId}/chapters     -> [{ id, number }]
+//   /api/chapter/{chapterId}          -> { images: ["uploads/.../1.webp", ...] }
+type PhenixChapter = { id: string; number: number };
+
+function phenixSlugCandidates(input: string) {
+  const fromUrl = input.match(/phenix-scans\.[a-z]+\/manga\/([^/?#]+)/i)?.[1];
+  return uniq([fromUrl ?? "", input, slugifySourceTitle(input), slugifySourceTitle(input.replace(/[-_]+/g, " "))]);
+}
+
+async function phenixJson<T>(path: string): Promise<T | null> {
+  try {
+    const res = await fetch(`${PHENIX_API}${path}`, {
+      headers: { "User-Agent": UA, Accept: "application/json" },
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { success?: boolean; data?: T };
+    if (body.success === false) return null;
+    return (body.data ?? null) as T | null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPhenixChapters(slug: string): Promise<{ mangaId: string; chapters: PhenixChapter[] } | null> {
+  const manga = await phenixJson<{ id: string }>(`/api/manga/${encodeURIComponent(slug)}`);
+  if (!manga?.id) return null;
+  const chapters = (await phenixJson<PhenixChapter[]>(`/api/manga/${manga.id}/chapters`)) ?? [];
+  return { mangaId: manga.id, chapters };
+}
+
+async function fetchPhenixChapterImages(chapterId: string): Promise<string[]> {
+  const data = await phenixJson<{ images?: string[] }>(`/api/chapter/${chapterId}`);
+  if (!data?.images) return [];
+  return data.images.map((p) => (p.startsWith("http") ? p : `${PHENIX_API}/${p.replace(/^\/+/, "")}`));
+}
+
+async function detectPhenix(title: string): Promise<DetectedImport | null> {
+  for (const slug of phenixSlugCandidates(title)) {
+    const result = await fetchPhenixChapters(slug);
+    if (result && result.chapters.length > 0) {
+      const count = result.chapters.reduce((max, c) => Math.max(max, c.number), 0);
+      return { count, source: "phenix-scans", title: slug };
+    }
+  }
+  return null;
+}
+
 async function detectImportSource(title: string, source: ImportSource): Promise<DetectedImport | null> {
   if (source === "anime-sama") return detectAnimeSama(title);
   if (source === "raijin-scans") return detectRaijin(title);
-  return (await detectAnimeSama(title)) ?? (await detectRaijin(title));
+  if (source === "phenix-scans") return detectPhenix(title);
+  return (await detectAnimeSama(title)) ?? (await detectPhenix(title)) ?? (await detectRaijin(title));
 }
+
 
 // Largest n >= 1 with probe(n) === true (assumes contiguous 1..N). 0 if none.
 async function lastIndex(probe: (n: number) => Promise<boolean>): Promise<number> {
