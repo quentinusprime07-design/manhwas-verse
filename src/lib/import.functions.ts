@@ -25,7 +25,7 @@ function imageHeaders(referer: string): Record<string, string> {
   };
 }
 
-const importSourceSchema = z.enum(["auto", "anime-sama", "raijin-scans"]);
+const importSourceSchema = z.enum(["auto", "anime-sama", "raijin-scans", "phenix-scans"]);
 type ImportSource = z.infer<typeof importSourceSchema>;
 type ResolvedSource = Exclude<ImportSource, "auto">;
 type DetectedImport = { count: number; source: ResolvedSource; title: string };
