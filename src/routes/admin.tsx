@@ -482,7 +482,7 @@ function Admin() {
             </div>
 
             <p className="mb-3 text-xs text-muted-foreground">
-              Le mode auto essaie d'abord Anime-Sama, puis Raijin Scans. Tu peux aussi choisir un site précis.
+              Le mode auto essaie d'abord Anime-Sama, puis Phenix Scans, puis Raijin Scans. Tu peux aussi choisir un site précis.
             </p>
 
             <label className="mb-3 block text-sm">
