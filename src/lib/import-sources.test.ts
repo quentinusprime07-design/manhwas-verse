@@ -17,6 +17,11 @@ describe("sourceFromUrl", () => {
     expect(sourceFromUrl(SOURCE_EXAMPLES["raijin-scans"])).toBe("raijin-scans");
   });
 
+  it("routes Poseidon Scans URLs", () => {
+    expect(sourceFromUrl(SOURCE_EXAMPLES["poseidon-scans"])).toBe("poseidon-scans");
+    expect(sourceFromUrl("https://poseidon-scans.net/serie/abc/chapter/3")).toBe("poseidon-scans");
+  });
+
   it("returns null for a plain title", () => {
     expect(sourceFromUrl("One Piece")).toBeNull();
   });
