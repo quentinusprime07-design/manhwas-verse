@@ -24,7 +24,7 @@ export const detectChapterCount = createServerFn({ method: "POST" })
         count: 0,
         source: null,
         title: data.title,
-        error: `Aucun scan trouvé pour « ${data.title} » sur Anime-Sama, Phenix Scans ou Raijin Scans`,
+        error: `Aucun scan trouvé pour « ${data.title} » sur Anime-Sama, Phenix Scans, Poseidon Scans ou Raijin Scans`,
       };
     }
     return { ...detected, error: null };
