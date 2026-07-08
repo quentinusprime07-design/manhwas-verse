@@ -1,10 +1,11 @@
 const ANIME_SAMA_BASE = "https://anime-sama.to/s2/scans";
 const RAIJIN_BASE = "https://raijin-scans.fr";
 const PHENIX_API = "https://api.phenix-scans.co";
+const POSEIDON_BASE = "https://poseidon-scans.net";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
-export type ImportSource = "auto" | "anime-sama" | "raijin-scans" | "phenix-scans";
+export type ImportSource = "auto" | "anime-sama" | "raijin-scans" | "phenix-scans" | "poseidon-scans";
 export type ResolvedSource = Exclude<ImportSource, "auto">;
 export type DetectedImport = { count: number; source: ResolvedSource; title: string };
 type PhenixChapter = { id: string; number: number };
