@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertImportAdmin, detectImportSource, getChapterRange } from "./import-sources.server";
 
-const importSourceSchema = z.enum(["auto", "anime-sama", "raijin-scans", "phenix-scans"]);
+const importSourceSchema = z.enum(["auto", "anime-sama", "raijin-scans", "phenix-scans", "poseidon-scans"]);
 type ImportSource = z.infer<typeof importSourceSchema>;
 type ResolvedSource = Exclude<ImportSource, "auto">;
 
