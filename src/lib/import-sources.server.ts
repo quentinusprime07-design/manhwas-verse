@@ -444,6 +444,25 @@ export async function getChapterRange(title: string, source: ResolvedSource, sta
     return { chapters, source, title };
   }
 
+  if (source === "poseidon-scans") {
+    let slug = title;
+    for (const candidate of poseidonSlugCandidates(title)) {
+      const nums = await fetchPoseidonChapterNumbers(candidate);
+      if (nums.length > 0) {
+        slug = candidate;
+        break;
+      }
+    }
+    const chapters = await Promise.all(
+      Array.from({ length: end - start + 1 }, (_, i) => start + i).map(async (chap) => {
+        const urls = await fetchPoseidonChapterImages(slug, chap);
+        return { chapter: chap, urls };
+      }),
+    );
+    return { chapters, source, title: slug };
+  }
+
+
   const chapters = await Promise.all(
     Array.from({ length: end - start + 1 }, (_, i) => start + i).map(async (chap) => {
       if (source === "raijin-scans") {
