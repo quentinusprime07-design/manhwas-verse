@@ -290,11 +290,62 @@ async function detectPhenix(title: string): Promise<DetectedImport | null> {
   return null;
 }
 
-export async function detectImportSource(title: string, source: ImportSource): Promise<DetectedImport | null> {
+// Identify the correct source directly from a pasted URL so "auto" never
+// probes the wrong site (which sends imports toward a bad route).
+export function sourceFromUrl(input: string): ResolvedSource | null {
+  const url = firstUrl(input) || input;
+  if (/anime-sama\.[a-z.]+/i.test(url)) return "anime-sama";
+  if (/phenix-scans\.[a-z.]+|api\.phenix-scans\./i.test(url)) return "phenix-scans";
+  if (/raijin-scans\.[a-z.]+/i.test(url)) return "raijin-scans";
+  return null;
+}
+
+function detectBySource(title: string, source: ResolvedSource): Promise<DetectedImport | null> {
   if (source === "anime-sama") return detectAnimeSama(title);
   if (source === "raijin-scans") return detectRaijin(title);
-  if (source === "phenix-scans") return detectPhenix(title);
+  return detectPhenix(title);
+}
+
+export async function detectImportSource(title: string, source: ImportSource): Promise<DetectedImport | null> {
+  if (source !== "auto") return detectBySource(title, source);
+
+  // In auto mode, if the input is a URL, trust its domain first.
+  const urlSource = sourceFromUrl(title);
+  if (urlSource) {
+    const direct = await detectBySource(title, urlSource);
+    if (direct) return direct;
+  }
+
   return (await detectAnimeSama(title)) ?? (await detectPhenix(title)) ?? (await detectRaijin(title));
+}
+
+// Example reading URLs used by the automated smoke test after each deploy.
+export const SOURCE_EXAMPLES: Record<ResolvedSource, string> = {
+  "anime-sama": "https://anime-sama.to/catalogue/one-piece/scan/vf/",
+  "phenix-scans": "https://phenix-scans.co/manga/revenge-of-the-iron-blooded-sword-hound",
+  "raijin-scans": "https://raijin-scans.fr/manga/revenge-of-the-iron-blooded-sword-hound/166/",
+};
+
+export type SmokeResult = { source: ResolvedSource; ok: boolean; count: number; title: string; error?: string };
+
+// Verify each source still resolves a chapter list from its example URL.
+export async function runSourceSmokeTest(): Promise<SmokeResult[]> {
+  const entries = Object.entries(SOURCE_EXAMPLES) as [ResolvedSource, string][];
+  return Promise.all(
+    entries.map(async ([source, url]) => {
+      try {
+        const detected = await detectBySource(url, source);
+        return {
+          source,
+          ok: !!detected && detected.count > 0,
+          count: detected?.count ?? 0,
+          title: detected?.title ?? "",
+        };
+      } catch (e) {
+        return { source, ok: false, count: 0, title: "", error: (e as Error).message };
+      }
+    }),
+  );
 }
 
 export async function getChapterRange(title: string, source: ResolvedSource, start: number, end: number) {

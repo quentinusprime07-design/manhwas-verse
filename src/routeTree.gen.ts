@@ -17,6 +17,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as MangaSlugRouteImport } from './routes/manga.$slug'
 import { Route as MangaSlugChapterRouteImport } from './routes/manga.$slug.$chapter'
+import { Route as ApiPublicHooksSourceSmokeTestRouteImport } from './routes/api/public/hooks/source-smoke-test'
 
 const ProfilRoute = ProfilRouteImport.update({
   id: '/profil',
@@ -58,6 +59,12 @@ const MangaSlugChapterRoute = MangaSlugChapterRouteImport.update({
   path: '/$chapter',
   getParentRoute: () => MangaSlugRoute,
 } as any)
+const ApiPublicHooksSourceSmokeTestRoute =
+  ApiPublicHooksSourceSmokeTestRouteImport.update({
+    id: '/api/public/hooks/source-smoke-test',
+    path: '/api/public/hooks/source-smoke-test',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
+  '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,6 +86,7 @@ export interface FileRoutesByTo {
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
+  '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,6 +98,7 @@ export interface FileRoutesById {
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
+  '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +111,7 @@ export interface FileRouteTypes {
     | '/profil'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
+    | '/api/public/hooks/source-smoke-test'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,6 +122,7 @@ export interface FileRouteTypes {
     | '/profil'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
+    | '/api/public/hooks/source-smoke-test'
   id:
     | '__root__'
     | '/'
@@ -121,6 +133,7 @@ export interface FileRouteTypes {
     | '/profil'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
+    | '/api/public/hooks/source-smoke-test'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -131,6 +144,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ProfilRoute: typeof ProfilRoute
   MangaSlugRoute: typeof MangaSlugRouteWithChildren
+  ApiPublicHooksSourceSmokeTestRoute: typeof ApiPublicHooksSourceSmokeTestRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -191,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MangaSlugChapterRouteImport
       parentRoute: typeof MangaSlugRoute
     }
+    '/api/public/hooks/source-smoke-test': {
+      id: '/api/public/hooks/source-smoke-test'
+      path: '/api/public/hooks/source-smoke-test'
+      fullPath: '/api/public/hooks/source-smoke-test'
+      preLoaderRoute: typeof ApiPublicHooksSourceSmokeTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -214,7 +235,18 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ProfilRoute: ProfilRoute,
   MangaSlugRoute: MangaSlugRouteWithChildren,
+  ApiPublicHooksSourceSmokeTestRoute: ApiPublicHooksSourceSmokeTestRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
