@@ -291,6 +291,75 @@ async function detectPhenix(title: string): Promise<DetectedImport | null> {
   return null;
 }
 
+// --- Poseidon Scans (Next.js site behind Cloudflare) --------------------
+// Direct fetch is blocked (403), so we scrape through Firecrawl. Chapter pages
+// embed their page images as /api/chapters/{slug}/{chapterId}/{uuid}.
+async function firecrawlScrapeLinks(url: string): Promise<string[]> {
+  const key = process.env.FIRECRAWL_API_KEY;
+  if (!key) throw new Error("Firecrawl non configuré (FIRECRAWL_API_KEY manquant)");
+  const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ url, formats: ["links"] }),
+  });
+  if (!res.ok) return [];
+  const body = (await res.json()) as { data?: { links?: string[] }; links?: string[] };
+  return body.data?.links ?? body.links ?? [];
+}
+
+async function firecrawlScrapeHtml(url: string): Promise<string> {
+  const key = process.env.FIRECRAWL_API_KEY;
+  if (!key) throw new Error("Firecrawl non configuré (FIRECRAWL_API_KEY manquant)");
+  const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ url, formats: ["html"] }),
+  });
+  if (!res.ok) return "";
+  const body = (await res.json()) as { data?: { html?: string }; html?: string };
+  return body.data?.html ?? body.html ?? "";
+}
+
+function poseidonSlugCandidates(input: string) {
+  const url = firstUrl(input) || input;
+  const fromUrl = url.match(/poseidon-scans\.[a-z.]+\/serie\/([^/?#]+)/i)?.[1];
+  return uniq([
+    fromUrl ? decodePathPart(fromUrl) : "",
+    input,
+    slugifySourceTitle(input),
+    slugifySourceTitle(input.replace(/[-_]+/g, " ")),
+  ]);
+}
+
+async function fetchPoseidonChapterNumbers(slug: string): Promise<number[]> {
+  const links = await firecrawlScrapeLinks(`${POSEIDON_BASE}/serie/${encodeURIComponent(slug)}`);
+  const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`/serie/${escaped}/chapter/(\\d+)`, "i");
+  const nums = new Set<number>();
+  for (const l of links) {
+    const m = l.match(re);
+    if (m) nums.add(Number(m[1]));
+  }
+  return Array.from(nums).sort((a, b) => a - b);
+}
+
+async function fetchPoseidonChapterImages(slug: string, chapter: number): Promise<string[]> {
+  const html = await firecrawlScrapeHtml(`${POSEIDON_BASE}/serie/${encodeURIComponent(slug)}/chapter/${chapter}`);
+  if (!html) return [];
+  const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`/api/chapters/${escaped}/[a-z0-9]+/[a-f0-9-]{36}`, "gi");
+  const matches = html.match(re) ?? [];
+  return uniq(matches.map((p) => `${POSEIDON_BASE}${p}`));
+}
+
+async function detectPoseidon(title: string): Promise<DetectedImport | null> {
+  for (const slug of poseidonSlugCandidates(title)) {
+    const nums = await fetchPoseidonChapterNumbers(slug);
+    if (nums.length > 0) return { count: Math.max(...nums), source: "poseidon-scans", title: slug };
+  }
+  return null;
+}
+
 // Identify the correct source directly from a pasted URL so "auto" never
 // probes the wrong site (which sends imports toward a bad route).
 export function sourceFromUrl(input: string): ResolvedSource | null {
@@ -298,12 +367,14 @@ export function sourceFromUrl(input: string): ResolvedSource | null {
   if (/anime-sama\.[a-z.]+/i.test(url)) return "anime-sama";
   if (/phenix-scans\.[a-z.]+|api\.phenix-scans\./i.test(url)) return "phenix-scans";
   if (/raijin-scans\.[a-z.]+/i.test(url)) return "raijin-scans";
+  if (/poseidon-scans\.[a-z.]+/i.test(url)) return "poseidon-scans";
   return null;
 }
 
 function detectBySource(title: string, source: ResolvedSource): Promise<DetectedImport | null> {
   if (source === "anime-sama") return detectAnimeSama(title);
   if (source === "raijin-scans") return detectRaijin(title);
+  if (source === "poseidon-scans") return detectPoseidon(title);
   return detectPhenix(title);
 }
 
@@ -317,7 +388,12 @@ export async function detectImportSource(title: string, source: ImportSource): P
     if (direct) return direct;
   }
 
-  return (await detectAnimeSama(title)) ?? (await detectPhenix(title)) ?? (await detectRaijin(title));
+  return (
+    (await detectAnimeSama(title)) ??
+    (await detectPhenix(title)) ??
+    (await detectPoseidon(title)) ??
+    (await detectRaijin(title))
+  );
 }
 
 // Example reading URLs used by the automated smoke test after each deploy.
@@ -325,6 +401,7 @@ export const SOURCE_EXAMPLES: Record<ResolvedSource, string> = {
   "anime-sama": "https://anime-sama.to/catalogue/one-piece/scan/vf/",
   "phenix-scans": "https://phenix-scans.co/manga/revenge-of-the-iron-blooded-sword-hound",
   "raijin-scans": "https://raijin-scans.fr/manga/revenge-of-the-iron-blooded-sword-hound/166/",
+  "poseidon-scans": "https://poseidon-scans.net/serie/infinite-affixes-magician",
 };
 
 export type SmokeResult = { source: ResolvedSource; ok: boolean; count: number; title: string; error?: string };
