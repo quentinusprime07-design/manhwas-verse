@@ -494,10 +494,11 @@ function Admin() {
                 disabled={impBusy}
                 onChange={(e) => setImp({ ...imp, source: e.target.value as ImportSource })}
               >
-                <option value="auto">Auto : Anime-Sama, Phenix puis Raijin</option>
+                <option value="auto">Auto : Anime-Sama, Phenix, Poseidon puis Raijin</option>
                 <option value="anime-sama">Site 1 : Anime-Sama</option>
                 <option value="phenix-scans">Site 2 : Phenix Scans</option>
-                <option value="raijin-scans">Site 3 : Raijin Scans (souvent bloqué)</option>
+                <option value="poseidon-scans">Site 3 : Poseidon Scans</option>
+                <option value="raijin-scans">Site 4 : Raijin Scans (souvent bloqué)</option>
               </select>
             </label>
 
