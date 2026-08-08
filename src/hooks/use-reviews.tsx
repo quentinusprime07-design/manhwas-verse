@@ -11,7 +11,7 @@ export type Review = {
   comment: string | null;
   created_at: string;
   updated_at: string;
-  is_owner: boolean;
+  is_owner?: boolean;
 };
 
 // La table `reviews` et la vue `reviews_public` ne sont pas dans les types
