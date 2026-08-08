@@ -116,7 +116,7 @@ function Home() {
               decoding="async"
               referrerPolicy="no-referrer"
               fetchPriority="high"
-              className="absolute inset-0 h-full w-full object-cover opacity-30 blur-sm"
+              className="absolute inset-0 h-full w-full object-cover opacity-25"
             />
           )}
           <div className="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-transparent" />
@@ -205,11 +205,11 @@ function Home() {
 
       {top10.length > 0 && (
         <Reveal>
-          <section className="px-5 py-4">
+          <section className="row-cv px-5 py-4">
             <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
               <span className="h-4 w-1 rounded bg-mv-gold" /> Top 10
             </h2>
-            <div className="flex gap-3 overflow-x-auto pb-2">
+            <div className="hscroll flex gap-3 pb-2">
               {top10.map((m, i) => (
                 <div key={m.id} className="relative flex-shrink-0">
                   <span className="pointer-events-none absolute -left-1 -top-2 z-10 text-6xl font-black leading-none text-mv-gold/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
@@ -254,11 +254,11 @@ function Row({
   const bar = { "mv-pink": "bg-mv-pink", "mv-purple": "bg-mv-purple", "mv-gold": "bg-mv-gold" }[accent];
   return (
     <Reveal>
-      <section className="px-5 py-4">
+      <section className="row-cv px-5 py-4">
         <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
           <span className={`h-4 w-1 rounded ${bar}`} /> {title}
         </h2>
-        <div className="flex gap-3 overflow-x-auto pb-2">{children}</div>
+        <div className="hscroll flex gap-3 pb-2">{children}</div>
       </section>
     </Reveal>
   );

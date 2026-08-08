@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { cardColors, slugify } from "@/lib/mv";
 import { useAuth } from "@/hooks/use-auth";
 import { useFavorites, useToggleFavorite, type Manga } from "@/hooks/use-library";
@@ -10,7 +10,7 @@ function isValidCover(url: string | null): url is string {
   return !!url && /^(https?:|data:image\/)/.test(url) && !url.includes("share.google");
 }
 
-export function MangaCard({ manga, size = "md" }: { manga: Manga; size?: "sm" | "md" | "lg" }) {
+function MangaCardBase({ manga, size = "md" }: { manga: Manga; size?: "sm" | "md" | "lg" }) {
   const { user } = useAuth();
   const { data: favs } = useFavorites();
   const toggle = useToggleFavorite();
@@ -38,6 +38,8 @@ export function MangaCard({ manga, size = "md" }: { manga: Manga; size?: "sm" | 
               referrerPolicy="no-referrer"
               onError={() => setBroken(true)}
               className="h-full w-full object-cover"
+              width={180}
+              height={260}
             />
           ) : (
             <div
@@ -77,3 +79,5 @@ export function MangaCard({ manga, size = "md" }: { manga: Manga; size?: "sm" | 
     </div>
   );
 }
+
+export const MangaCard = memo(MangaCardBase);
