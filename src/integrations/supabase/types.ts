@@ -208,22 +208,47 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      reviews_public: {
+        Row: {
+          comment: string | null
+          created_at: string | null
+          id: string | null
+          manga_id: string | null
+          rating: number | null
+          updated_at: string | null
+          username: string | null
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string | null
+          id?: string | null
+          manga_id?: string | null
+          rating?: number | null
+          updated_at?: string | null
+          username?: string | null
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string | null
+          id?: string | null
+          manga_id?: string | null
+          rating?: number | null
+          updated_at?: string | null
+          username?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reviews_manga_id_fkey"
+            columns: ["manga_id"]
+            isOneToOne: false
+            referencedRelation: "library"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
-      get_reviews: {
-        Args: { _manga_id: string }
-        Returns: {
-          comment: string
-          created_at: string
-          id: string
-          is_owner: boolean
-          manga_id: string
-          rating: number
-          updated_at: string
-          username: string
-        }[]
-      }
+      [_ in never]: never
     }
     Enums: {
       app_role: "admin" | "user"
