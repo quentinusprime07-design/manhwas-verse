@@ -4,6 +4,7 @@ import { Search, ArrowLeft } from "lucide-react";
 import { MangaCard } from "@/components/MangaCard";
 import { HomeSkeleton } from "@/components/MangaCardSkeleton";
 import { Reveal } from "@/components/Reveal";
+import { VirtualRow } from "@/components/VirtualRow";
 import { Footer } from "@/components/Footer";
 import { useLibrary, useHistory, type Manga } from "@/hooks/use-library";
 import { genres, slugify } from "@/lib/mv";
@@ -177,29 +178,38 @@ function Home() {
 
       {histMangas.length > 0 && (
         <Row title="Continuer la lecture" accent="mv-purple">
-          {histMangas.map(({ manga, h }) => (
-            <Link
-              key={manga.id}
-              to="/manga/$slug/$chapter"
-              params={{ slug: slugify(manga.title), chapter: String(h.chapter_index + 1) }}
-              className="flex-shrink-0"
-            >
-              <div className="relative">
-                <MangaCard manga={manga} />
-                <span className="pointer-events-none absolute bottom-9 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                  Ch. {h.chapter_index + 1}
-                </span>
-              </div>
-            </Link>
-          ))}
+          <VirtualRow
+            items={histMangas}
+            itemWidth={140}
+            rowHeight={244}
+            getKey={({ manga }) => manga.id}
+            renderItem={({ manga, h }) => (
+              <Link
+                to="/manga/$slug/$chapter"
+                params={{ slug: slugify(manga.title), chapter: String(h.chapter_index + 1) }}
+                className="block"
+              >
+                <div className="relative">
+                  <MangaCard manga={manga} />
+                  <span className="pointer-events-none absolute bottom-9 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                    Ch. {h.chapter_index + 1}
+                  </span>
+                </div>
+              </Link>
+            )}
+          />
         </Row>
       )}
 
       {news.length > 0 && (
         <Row title="Nouveautés" accent="mv-pink">
-          {news.map((m) => (
-            <MangaCard key={m.id} manga={m} />
-          ))}
+          <VirtualRow
+            items={news}
+            itemWidth={140}
+            rowHeight={244}
+            getKey={(m) => m.id}
+            renderItem={(m) => <MangaCard manga={m} />}
+          />
         </Row>
       )}
 
@@ -209,9 +219,13 @@ function Home() {
             <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
               <span className="h-4 w-1 rounded bg-mv-gold" /> Top 10
             </h2>
-            <div className="hscroll flex gap-3 pb-2">
-              {top10.map((m, i) => (
-                <div key={m.id} className="relative flex-shrink-0">
+            <VirtualRow
+              items={top10}
+              itemWidth={164}
+              rowHeight={244}
+              getKey={(m) => m.id}
+              renderItem={(m, i) => (
+                <div className="relative">
                   <span className="pointer-events-none absolute -left-1 -top-2 z-10 text-6xl font-black leading-none text-mv-gold/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]">
                     {i + 1}
                   </span>
@@ -219,8 +233,8 @@ function Home() {
                     <MangaCard manga={m} />
                   </div>
                 </div>
-              ))}
-            </div>
+              )}
+            />
           </section>
         </Reveal>
       )}
@@ -230,9 +244,13 @@ function Home() {
         if (items.length === 0) return null;
         return (
           <Row key={g} title={g} accent="mv-purple">
-            {items.map((m) => (
-              <MangaCard key={m.id} manga={m} />
-            ))}
+            <VirtualRow
+              items={items}
+              itemWidth={140}
+              rowHeight={244}
+              getKey={(m) => m.id}
+              renderItem={(m) => <MangaCard manga={m} />}
+            />
           </Row>
         );
       })}
@@ -258,7 +276,7 @@ function Row({
         <h2 className="mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
           <span className={`h-4 w-1 rounded ${bar}`} /> {title}
         </h2>
-        <div className="hscroll flex gap-3 pb-2">{children}</div>
+        {children}
       </section>
     </Reveal>
   );
