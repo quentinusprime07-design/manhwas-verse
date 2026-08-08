@@ -14,7 +14,7 @@ export type Review = {
   is_owner: boolean;
 };
 
-// La table `reviews` et la fonction `get_reviews` ne sont pas dans les types
+// La table `reviews` et la vue `reviews_public` ne sont pas dans les types
 // générés : on caste le client.
 const db = supabase as unknown as {
   from: (t: string) => any;
@@ -26,10 +26,12 @@ export function useReviews(mangaId: string | undefined) {
     queryKey: ["reviews", mangaId],
     enabled: !!mangaId,
     queryFn: async () => {
-      // Lecture publique via une fonction sécurisée qui n'expose pas user_id.
-      const { data, error } = await db.rpc("get_reviews", {
-        _manga_id: mangaId,
-      });
+      // Lecture publique via une vue qui n'expose pas user_id.
+      const { data, error } = await db
+        .from("reviews_public")
+        .select("id, manga_id, rating, comment, username, created_at, updated_at")
+        .eq("manga_id", mangaId)
+        .order("updated_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as Review[];
     },
