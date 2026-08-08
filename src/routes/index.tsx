@@ -5,6 +5,7 @@ import { MangaCard } from "@/components/MangaCard";
 import { HomeSkeleton } from "@/components/MangaCardSkeleton";
 import { Reveal } from "@/components/Reveal";
 import { VirtualRow } from "@/components/VirtualRow";
+import { useCardMetrics } from "@/hooks/use-card-metrics";
 import { Footer } from "@/components/Footer";
 import { useLibrary, useHistory, type Manga } from "@/hooks/use-library";
 import { genres, slugify } from "@/lib/mv";
@@ -180,8 +181,10 @@ function Home() {
         <Row title="Continuer la lecture" accent="mv-purple">
           <VirtualRow
             items={histMangas}
-            itemWidth={140}
-            rowHeight={244}
+            itemWidth={cm.itemWidth}
+            rowHeight={cm.rowHeight}
+            gap={cm.gap}
+            overscan={cm.overscan}
             getKey={({ manga }) => manga.id}
             renderItem={({ manga, h }) => (
               <Link
@@ -190,7 +193,7 @@ function Home() {
                 className="block"
               >
                 <div className="relative">
-                  <MangaCard manga={manga} />
+                  <MangaCard manga={manga} size={cm.size} />
                   <span className="pointer-events-none absolute bottom-9 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
                     Ch. {h.chapter_index + 1}
                   </span>
@@ -205,10 +208,12 @@ function Home() {
         <Row title="Nouveautés" accent="mv-pink">
           <VirtualRow
             items={news}
-            itemWidth={140}
-            rowHeight={244}
+            itemWidth={cm.itemWidth}
+            rowHeight={cm.rowHeight}
+            gap={cm.gap}
+            overscan={cm.overscan}
             getKey={(m) => m.id}
-            renderItem={(m) => <MangaCard manga={m} />}
+            renderItem={(m) => <MangaCard manga={m} size={cm.size} />}
           />
         </Row>
       )}
@@ -221,8 +226,10 @@ function Home() {
             </h2>
             <VirtualRow
               items={top10}
-              itemWidth={164}
-              rowHeight={244}
+              itemWidth={cm.itemWidth + 24}
+              rowHeight={cm.rowHeight}
+              gap={cm.gap}
+              overscan={cm.overscan}
               getKey={(m) => m.id}
               renderItem={(m, i) => (
                 <div className="relative">
@@ -230,7 +237,7 @@ function Home() {
                     {i + 1}
                   </span>
                   <div className="pl-6">
-                    <MangaCard manga={m} />
+                    <MangaCard manga={m} size={cm.size} />
                   </div>
                 </div>
               )}
@@ -246,10 +253,12 @@ function Home() {
           <Row key={g} title={g} accent="mv-purple">
             <VirtualRow
               items={items}
-              itemWidth={140}
-              rowHeight={244}
+              itemWidth={cm.itemWidth}
+              rowHeight={cm.rowHeight}
+              gap={cm.gap}
+              overscan={cm.overscan}
               getKey={(m) => m.id}
-              renderItem={(m) => <MangaCard manga={m} />}
+              renderItem={(m) => <MangaCard manga={m} size={cm.size} />}
             />
           </Row>
         );
