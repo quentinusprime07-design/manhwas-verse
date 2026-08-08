@@ -22,6 +22,7 @@ const normalize = (s: string) =>
 
 function Home() {
   const { data: lib = [], isLoading } = useLibrary();
+  const cm = useCardMetrics();
   const { data: history = [] } = useHistory();
   const { q } = Route.useSearch();
 
