@@ -23,7 +23,7 @@ export function Reveal({
           io.disconnect();
         }
       },
-      { threshold: 0.1, rootMargin: "0px 0px -40px 0px" }
+      { threshold: 0, rootMargin: "200px 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -34,8 +34,8 @@ export function Reveal({
       ref={ref}
       style={{ transitionDelay: shown ? `${delay}ms` : "0ms" }}
       className={cn(
-        "transition-all duration-700 ease-out",
-        shown ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
+        "transition-[opacity,transform] duration-500 ease-out [transform:translateZ(0)] motion-reduce:transition-none",
+        shown ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0 motion-reduce:opacity-100",
         className
       )}
     >

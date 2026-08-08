@@ -187,6 +187,19 @@
 
 
 @layer utilities {
+  /* Rangées horizontales : on évite le rendu hors écran pour un scroll fluide */
+  .row-cv {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 300px;
+  }
+  .hscroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .hscroll::-webkit-scrollbar { height: 0; width: 0; }
+
   .text-brand-gradient {
     background: var(--gradient-brand);
     -webkit-background-clip: text;
@@ -198,4 +211,11 @@
   .bg-hero-gradient { background: var(--gradient-hero); }
   .shadow-card { box-shadow: var(--shadow-card); }
   .shadow-glow { box-shadow: var(--shadow-glow); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
