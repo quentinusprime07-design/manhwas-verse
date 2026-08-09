@@ -7,6 +7,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLibrary, type Manga } from "@/hooks/use-library";
 import { upsertManga, deleteManga } from "@/lib/admin.functions";
 import { detectChapterCount, probeChapterRange } from "@/lib/import.functions";
+import { updateMangaBatch } from "@/lib/bulk-import.functions";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { genres, slugify } from "@/lib/mv";
@@ -123,21 +125,31 @@ function Admin() {
     }
   };
 
-  // Relance l'import auto pour tout le catalogue.
+  // Relance l'import auto pour tout le catalogue, par lots traités côté serveur
+  // avec une concurrence limitée (évite les timeouts).
   const runUpdateAll = async () => {
     if (!library.length || bulkUpd) return;
     if (!confirm(`Mettre à jour les chapitres des ${library.length} manhwa(s) ? Cela peut prendre plusieurs minutes.`)) return;
+    const BATCH = 3;
     let ok = 0;
+    let done = 0;
     const failed: string[] = [];
-    for (let i = 0; i < library.length; i++) {
-      const m = library[i]!;
-      setBulkUpd({ index: i + 1, total: library.length, title: m.title });
+    for (let i = 0; i < library.length; i += BATCH) {
+      const slice = library.slice(i, i + BATCH);
+      setBulkUpd({ index: done, total: library.length, title: slice.map((m) => m.title).join(", ") });
       try {
-        await importChapters(m, m.title, "auto");
-        ok++;
+        const { results } = await updateMangaBatch({
+          data: { ids: slice.map((m) => m.id), concurrency: 2 },
+        });
+        for (const r of results) {
+          if (r.ok) ok++;
+          else failed.push(r.title);
+        }
       } catch {
-        failed.push(m.title);
+        for (const m of slice) failed.push(m.title);
       }
+      done += slice.length;
+      setBulkUpd({ index: done, total: library.length, title: slice.map((m) => m.title).join(", ") });
     }
     setBulkUpd(null);
     qc.invalidateQueries({ queryKey: ["library"] });
@@ -147,6 +159,7 @@ function Admin() {
       toast.success(`${ok} manhwa(s) mis à jour`);
     }
   };
+
 
 
 
@@ -310,6 +323,7 @@ function Admin() {
         <table className="w-full text-sm">
           <thead className="bg-muted/30 text-left">
             <tr>
+              <th className="p-3 w-16">Cover</th>
               <th className="p-3">Titre</th>
               <th className="p-3">Genre</th>
               <th className="p-3">Chap.</th>
@@ -321,7 +335,25 @@ function Admin() {
           <tbody>
             {filtered.map((m) => (
               <tr key={m.id} className="border-t border-border">
+                <td className="p-2">
+                  {m.cover ? (
+                    <img
+                      src={m.cover}
+                      alt={`Couverture de ${m.title}`}
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="h-16 w-11 rounded object-cover bg-surface-2"
+                      onError={(e) => {
+                        e.currentTarget.style.visibility = "hidden";
+                      }}
+                    />
+                  ) : (
+                    <div className="h-16 w-11 rounded bg-surface-2" />
+                  )}
+                </td>
                 <td className="p-3 font-medium">{m.title}</td>
+
                 <td className="p-3 text-muted-foreground">{m.genre}</td>
                 <td className="p-3">{m.chapters?.length ?? 0}</td>
                 <td className="p-3">{m.stars}</td>
@@ -355,7 +387,7 @@ function Admin() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                <td colSpan={7} className="p-8 text-center text-muted-foreground">
                   Aucun résultat
                 </td>
               </tr>
