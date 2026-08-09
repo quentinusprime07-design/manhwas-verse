@@ -30,10 +30,24 @@ export function useCardMetrics(): CardMetrics {
   );
 
   useEffect(() => {
-    const onResize = () => setSize(pick(window.innerWidth));
-    onResize();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const apply = () => setSize((prev) => {
+      const next = pick(window.innerWidth);
+      return next === prev ? prev : next;
+    });
+    // Recalcul debounced : évite les recalculs en rafale (et les saccades) pendant le resize
+    const onResize = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(apply, 150);
+    };
+    apply();
     window.addEventListener("resize", onResize, { passive: true });
-    return () => window.removeEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize, { passive: true });
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+    };
   }, []);
 
   return { size, ...METRICS[size] };
