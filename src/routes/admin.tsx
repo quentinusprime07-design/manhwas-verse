@@ -60,6 +60,48 @@ function Admin() {
   const [impBusy, setImpBusy] = useState(false);
   const [impProgress, setImpProgress] = useState<{ done: number; total: number } | null>(null);
 
+  // Mise à jour globale
+  const [bulkUpd, setBulkUpd] = useState<{ index: number; total: number; title: string } | null>(null);
+
+  // Importe les chapitres d'un manhwa depuis les sources et met à jour la fiche.
+  const importChapters = async (
+    manga: Manga,
+    title: string,
+    source: ImportSource,
+    onProgress?: (done: number, total: number) => void,
+  ) => {
+    const detected = await detectChapterCount({ data: { title, source } });
+    if (!detected.count || !detected.source) {
+      throw new Error(detected.error ?? "Aucun scan trouvé");
+    }
+    const { count, source: resolved } = detected;
+    const sourceTitle = detected.title;
+    onProgress?.(0, count);
+    const STEP = 20;
+    const all: Array<{ urls: string[] }> = [];
+    for (let start = 1; start <= count; start += STEP) {
+      const end = Math.min(start + STEP - 1, count);
+      const { chapters } = await probeChapterRange({ data: { title: sourceTitle, source: resolved, start, end } });
+      for (const c of chapters) all.push({ urls: c.urls });
+      onProgress?.(end, count);
+    }
+    const withPages = all.filter((c) => c.urls.length > 0);
+    if (!withPages.length) throw new Error("Aucune page trouvée");
+    await upsertManga({
+      data: {
+        id: manga.id,
+        title: manga.title,
+        genre: manga.genre,
+        stars: Number(manga.stars) || 0,
+        col: Number(manga.col) || 0,
+        cover: manga.cover || null,
+        is_new: manga.is_new,
+        chapters: withPages,
+      },
+    });
+    return { chapters: withPages.length, pages: withPages.reduce((n, c) => n + c.urls.length, 0), source: resolved };
+  };
+
   const runImport = async () => {
     if (!imp) return;
     const title = imp.title.trim();
@@ -67,37 +109,10 @@ function Admin() {
     setImpBusy(true);
     setImpProgress({ done: 0, total: 0 });
     try {
-      const detected = await detectChapterCount({ data: { title, source: imp.source } });
-      if (!detected.count || !detected.source) {
-        toast.error(detected.error ?? "Aucun scan trouvé");
-        return;
-      }
-      const { count, source } = detected;
-      const sourceTitle = detected.title;
-      setImpProgress({ done: 0, total: count });
-      const STEP = 20;
-      const all: Array<{ urls: string[] }> = [];
-      for (let start = 1; start <= count; start += STEP) {
-        const end = Math.min(start + STEP - 1, count);
-        const { chapters } = await probeChapterRange({ data: { title: sourceTitle, source, start, end } });
-        for (const c of chapters) all.push({ urls: c.urls });
-        setImpProgress({ done: end, total: count });
-      }
-      const withPages = all.filter((c) => c.urls.length > 0);
-      await upsertManga({
-        data: {
-          id: imp.manga.id,
-          title: imp.manga.title,
-          genre: imp.manga.genre,
-          stars: Number(imp.manga.stars) || 0,
-          col: Number(imp.manga.col) || 0,
-          cover: imp.manga.cover || null,
-          is_new: imp.manga.is_new,
-          chapters: withPages,
-        },
-      });
-      const totalPages = withPages.reduce((n, c) => n + c.urls.length, 0);
-      toast.success(`${withPages.length} chapitre(s) · ${totalPages} page(s) importés depuis ${importSourceLabels[source]}`);
+      const res = await importChapters(imp.manga, title, imp.source, (done, total) =>
+        setImpProgress({ done, total }),
+      );
+      toast.success(`${res.chapters} chapitre(s) · ${res.pages} page(s) importés depuis ${importSourceLabels[res.source]}`);
       qc.invalidateQueries({ queryKey: ["library"] });
       setImp(null);
     } catch (e) {
@@ -105,6 +120,31 @@ function Admin() {
     } finally {
       setImpBusy(false);
       setImpProgress(null);
+    }
+  };
+
+  // Relance l'import auto pour tout le catalogue.
+  const runUpdateAll = async () => {
+    if (!library.length || bulkUpd) return;
+    if (!confirm(`Mettre à jour les chapitres des ${library.length} manhwa(s) ? Cela peut prendre plusieurs minutes.`)) return;
+    let ok = 0;
+    const failed: string[] = [];
+    for (let i = 0; i < library.length; i++) {
+      const m = library[i]!;
+      setBulkUpd({ index: i + 1, total: library.length, title: m.title });
+      try {
+        await importChapters(m, m.title, "auto");
+        ok++;
+      } catch {
+        failed.push(m.title);
+      }
+    }
+    setBulkUpd(null);
+    qc.invalidateQueries({ queryKey: ["library"] });
+    if (failed.length) {
+      toast.warning(`${ok} mis à jour · ${failed.length} échec(s) : ${failed.slice(0, 5).join(", ")}${failed.length > 5 ? "…" : ""}`);
+    } else {
+      toast.success(`${ok} manhwa(s) mis à jour`);
     }
   };
 
