@@ -46,17 +46,32 @@ function MangaCardBase({
       >
         <div className={cn("relative mb-2 w-full overflow-hidden rounded-lg shadow-card transition-transform group-hover:-translate-y-1", imgH)}>
           {showImg ? (
-            <img
-              src={manga.cover!}
-              alt={manga.title}
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setBroken(true)}
-              className="h-full w-full object-cover"
-              width={180}
-              height={260}
-            />
+            <>
+              {!loaded && (
+                <div
+                  className="absolute inset-0 animate-pulse"
+                  style={{ background: cardColors[manga.col % cardColors.length], opacity: 0.35 }}
+                />
+              )}
+              <img
+                src={manga.cover!}
+                alt={`Couverture de ${manga.title}`}
+                loading={priority ? "eager" : "lazy"}
+                fetchPriority={priority ? "high" : "low"}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                sizes={`${box.w}px`}
+                onLoad={() => setLoaded(true)}
+                onError={() => setBroken(true)}
+                className={cn(
+                  "h-full w-full object-cover transition-opacity duration-300",
+                  loaded ? "opacity-100" : "opacity-0",
+                )}
+                style={{ contentVisibility: "auto" }}
+                width={box.w}
+                height={box.h}
+              />
+            </>
           ) : (
             <div
               className="flex h-full w-full items-center justify-center p-2 text-center text-sm font-black"
