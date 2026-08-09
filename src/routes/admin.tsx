@@ -123,21 +123,31 @@ function Admin() {
     }
   };
 
-  // Relance l'import auto pour tout le catalogue.
+  // Relance l'import auto pour tout le catalogue, par lots traités côté serveur
+  // avec une concurrence limitée (évite les timeouts).
   const runUpdateAll = async () => {
     if (!library.length || bulkUpd) return;
     if (!confirm(`Mettre à jour les chapitres des ${library.length} manhwa(s) ? Cela peut prendre plusieurs minutes.`)) return;
+    const BATCH = 3;
     let ok = 0;
+    let done = 0;
     const failed: string[] = [];
-    for (let i = 0; i < library.length; i++) {
-      const m = library[i]!;
-      setBulkUpd({ index: i + 1, total: library.length, title: m.title });
+    for (let i = 0; i < library.length; i += BATCH) {
+      const slice = library.slice(i, i + BATCH);
+      setBulkUpd({ index: done, total: library.length, title: slice.map((m) => m.title).join(", ") });
       try {
-        await importChapters(m, m.title, "auto");
-        ok++;
+        const { results } = await updateMangaBatch({
+          data: { ids: slice.map((m) => m.id), concurrency: 2 },
+        });
+        for (const r of results) {
+          if (r.ok) ok++;
+          else failed.push(r.title);
+        }
       } catch {
-        failed.push(m.title);
+        for (const m of slice) failed.push(m.title);
       }
+      done += slice.length;
+      setBulkUpd({ index: done, total: library.length, title: slice.map((m) => m.title).join(", ") });
     }
     setBulkUpd(null);
     qc.invalidateQueries({ queryKey: ["library"] });
@@ -147,6 +157,7 @@ function Admin() {
       toast.success(`${ok} manhwa(s) mis à jour`);
     }
   };
+
 
 
 
