@@ -10,15 +10,31 @@ function isValidCover(url: string | null): url is string {
   return !!url && /^(https?:|data:image\/)/.test(url) && !url.includes("share.google");
 }
 
-function MangaCardBase({ manga, size = "md" }: { manga: Manga; size?: "sm" | "md" | "lg" }) {
+const BOX: Record<"sm" | "md" | "lg", { w: number; h: number }> = {
+  sm: { w: 120, h: 170 },
+  md: { w: 140, h: 200 },
+  lg: { w: 180, h: 260 },
+};
+
+function MangaCardBase({
+  manga,
+  size = "md",
+  priority = false,
+}: {
+  manga: Manga;
+  size?: "sm" | "md" | "lg";
+  priority?: boolean;
+}) {
   const { user } = useAuth();
   const { data: favs } = useFavorites();
   const toggle = useToggleFavorite();
   const isFav = favs?.has(manga.id) ?? false;
   const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const dims = size === "lg" ? "w-[180px]" : size === "sm" ? "w-[120px]" : "w-[140px]";
   const imgH = size === "lg" ? "h-[260px]" : size === "sm" ? "h-[170px]" : "h-[200px]";
+  const box = BOX[size];
   const showImg = isValidCover(manga.cover) && !broken;
 
   return (
