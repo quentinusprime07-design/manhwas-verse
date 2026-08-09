@@ -323,6 +323,7 @@ function Admin() {
         <table className="w-full text-sm">
           <thead className="bg-muted/30 text-left">
             <tr>
+              <th className="p-3 w-16">Cover</th>
               <th className="p-3">Titre</th>
               <th className="p-3">Genre</th>
               <th className="p-3">Chap.</th>
@@ -334,7 +335,25 @@ function Admin() {
           <tbody>
             {filtered.map((m) => (
               <tr key={m.id} className="border-t border-border">
+                <td className="p-2">
+                  {m.cover ? (
+                    <img
+                      src={m.cover}
+                      alt={`Couverture de ${m.title}`}
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="h-16 w-11 rounded object-cover bg-surface-2"
+                      onError={(e) => {
+                        e.currentTarget.style.visibility = "hidden";
+                      }}
+                    />
+                  ) : (
+                    <div className="h-16 w-11 rounded bg-surface-2" />
+                  )}
+                </td>
                 <td className="p-3 font-medium">{m.title}</td>
+
                 <td className="p-3 text-muted-foreground">{m.genre}</td>
                 <td className="p-3">{m.chapters?.length ?? 0}</td>
                 <td className="p-3">{m.stars}</td>
