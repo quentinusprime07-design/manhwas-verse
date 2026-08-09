@@ -387,7 +387,7 @@ function Admin() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                <td colSpan={7} className="p-8 text-center text-muted-foreground">
                   Aucun résultat
                 </td>
               </tr>
