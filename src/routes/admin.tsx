@@ -270,10 +270,33 @@ function Admin() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-black">🛠 Admin — Catalogue</h1>
-        <Button onClick={openNew} className="gap-1">
-          <Plus className="h-4 w-4" /> Nouveau manhwa
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={runUpdateAll} disabled={!!bulkUpd} className="gap-1">
+            <DownloadCloud className="h-4 w-4" />
+            {bulkUpd ? "Mise à jour…" : "Tout mettre à jour"}
+          </Button>
+          <Button onClick={openNew} className="gap-1">
+            <Plus className="h-4 w-4" /> Nouveau manhwa
+          </Button>
+        </div>
       </div>
+
+      {bulkUpd && (
+        <div className="mb-4 rounded-lg border border-border bg-card p-3">
+          <div className="mb-1 flex justify-between text-xs text-muted-foreground">
+            <span className="truncate">
+              {bulkUpd.index}/{bulkUpd.total} · {bulkUpd.title}
+            </span>
+            <span>{Math.round((bulkUpd.index / bulkUpd.total) * 100)}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+            <div
+              className="h-full bg-brand-gradient transition-all"
+              style={{ width: `${(bulkUpd.index / bulkUpd.total) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       <Input
         placeholder="Rechercher…"
@@ -281,6 +304,7 @@ function Admin() {
         onChange={(e) => setFilter(e.target.value)}
         className="mb-4 max-w-sm"
       />
+
 
       <div className="overflow-hidden rounded-lg border border-border">
         <table className="w-full text-sm">
