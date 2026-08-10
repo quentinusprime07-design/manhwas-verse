@@ -66,6 +66,23 @@ function Admin() {
 
   // Mise à jour globale
   const [bulkUpd, setBulkUpd] = useState<{ index: number; total: number; title: string } | null>(null);
+  const [includeCompleted, setIncludeCompleted] = useState(false);
+
+  // Planification
+  const schedule = useQuery({ queryKey: ["update-schedule"], queryFn: () => getSchedule() });
+  const runs = useQuery({ queryKey: ["update-runs"], queryFn: () => listRuns() });
+  const [sched, setSched] = useState<{ enabled: boolean; hour_utc: number; include_completed: boolean } | null>(null);
+  const schedState = sched ?? schedule.data ?? { enabled: false, hour_utc: 3, include_completed: false };
+  const saveSched = useMutation({
+    mutationFn: async (s: { enabled: boolean; hour_utc: number; include_completed: boolean }) => {
+      await saveSchedule({ data: s });
+    },
+    onSuccess: () => {
+      toast.success("Planification enregistrée");
+      qc.invalidateQueries({ queryKey: ["update-schedule"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   // Importe les chapitres d'un manhwa depuis les sources et met à jour la fiche.
   const importChapters = async (
