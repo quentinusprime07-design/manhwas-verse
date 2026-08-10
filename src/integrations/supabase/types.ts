@@ -51,6 +51,7 @@ export type Database = {
           created_at: string
           genre: string
           id: string
+          is_completed: boolean
           is_new: boolean
           stars: number
           title: string
@@ -63,6 +64,7 @@ export type Database = {
           created_at?: string
           genre: string
           id?: string
+          is_completed?: boolean
           is_new?: boolean
           stars?: number
           title: string
@@ -75,6 +77,7 @@ export type Database = {
           created_at?: string
           genre?: string
           id?: string
+          is_completed?: boolean
           is_new?: boolean
           stars?: number
           title?: string
