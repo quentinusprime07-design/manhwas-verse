@@ -244,21 +244,7 @@ function Admin() {
 
   const toggleCompleted = useMutation({
     mutationFn: async (m: Manga) => {
-      await upsertManga({
-        data: {
-          id: m.id,
-          title: m.title,
-          genre: m.genre,
-          stars: Number(m.stars) || 0,
-          col: Number(m.col) || 0,
-          cover: m.cover || null,
-          is_new: m.is_new,
-          is_completed: !m.is_completed,
-          chapters: ((m.chapters ?? []) as Array<{ urls?: string[] }>).map((c) => ({
-            urls: c.urls ?? [],
-          })),
-        },
-      });
+      await setMangaCompleted({ data: { id: m.id, is_completed: !m.is_completed } });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["library"] }),
     onError: (e: Error) => toast.error(e.message),
