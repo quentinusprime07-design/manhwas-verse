@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2, X, Upload, DownloadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useLibrary, type Manga } from "@/hooks/use-library";
-import { upsertManga, deleteManga } from "@/lib/admin.functions";
+import { upsertManga, deleteManga, setMangaCompleted } from "@/lib/admin.functions";
 import { detectChapterCount, probeChapterRange } from "@/lib/import.functions";
 import { updateMangaBatch } from "@/lib/bulk-import.functions";
+import { getSchedule, saveSchedule, listRuns, recordRun } from "@/lib/schedule.functions";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,6 +67,23 @@ function Admin() {
 
   // Mise à jour globale
   const [bulkUpd, setBulkUpd] = useState<{ index: number; total: number; title: string } | null>(null);
+  const [includeCompleted, setIncludeCompleted] = useState(false);
+
+  // Planification
+  const schedule = useQuery({ queryKey: ["update-schedule"], queryFn: () => getSchedule() });
+  const runs = useQuery({ queryKey: ["update-runs"], queryFn: () => listRuns() });
+  const [sched, setSched] = useState<{ enabled: boolean; hour_utc: number; include_completed: boolean } | null>(null);
+  const schedState = sched ?? schedule.data ?? { enabled: false, hour_utc: 3, include_completed: false };
+  const saveSched = useMutation({
+    mutationFn: async (s: { enabled: boolean; hour_utc: number; include_completed: boolean }) => {
+      await saveSchedule({ data: s });
+    },
+    onSuccess: () => {
+      toast.success("Planification enregistrée");
+      qc.invalidateQueries({ queryKey: ["update-schedule"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   // Importe les chapitres d'un manhwa depuis les sources et met à jour la fiche.
   const importChapters = async (
@@ -132,7 +150,7 @@ function Admin() {
   // avec une concurrence limitée (évite les timeouts).
   const runUpdateAll = async () => {
     if (!library.length || bulkUpd) return;
-    const targets = library.filter((m) => !m.is_completed);
+    const targets = includeCompleted ? library : library.filter((m) => !m.is_completed);
     const skipped = library.length - targets.length;
     if (!targets.length) return toast.info("Tous les manhwas sont marqués terminés");
     if (
@@ -164,6 +182,20 @@ function Admin() {
     }
     setBulkUpd(null);
     qc.invalidateQueries({ queryKey: ["library"] });
+    try {
+      await recordRun({
+        data: {
+          total: targets.length,
+          succeeded: ok,
+          failed: failed.length,
+          include_completed: includeCompleted,
+          failures: failed.slice(0, 50),
+        },
+      });
+      qc.invalidateQueries({ queryKey: ["update-runs"] });
+    } catch {
+      /* le journal ne doit pas bloquer la mise à jour */
+    }
     if (failed.length) {
       toast.warning(`${ok} mis à jour · ${failed.length} échec(s) : ${failed.slice(0, 5).join(", ")}${failed.length > 5 ? "…" : ""}`);
     } else {
@@ -212,21 +244,7 @@ function Admin() {
 
   const toggleCompleted = useMutation({
     mutationFn: async (m: Manga) => {
-      await upsertManga({
-        data: {
-          id: m.id,
-          title: m.title,
-          genre: m.genre,
-          stars: Number(m.stars) || 0,
-          col: Number(m.col) || 0,
-          cover: m.cover || null,
-          is_new: m.is_new,
-          is_completed: !m.is_completed,
-          chapters: ((m.chapters ?? []) as Array<{ urls?: string[] }>).map((c) => ({
-            urls: c.urls ?? [],
-          })),
-        },
-      });
+      await setMangaCompleted({ data: { id: m.id, is_completed: !m.is_completed } });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["library"] }),
     onError: (e: Error) => toast.error(e.message),
@@ -318,7 +336,16 @@ function Admin() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-black">🛠 Admin — Catalogue</h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-[var(--mv-pink)]"
+              checked={includeCompleted}
+              onChange={(e) => setIncludeCompleted(e.target.checked)}
+            />
+            Inclure les manhwas terminés
+          </label>
           <Button variant="outline" onClick={runUpdateAll} disabled={!!bulkUpd} className="gap-1">
             <DownloadCloud className="h-4 w-4" />
             {bulkUpd ? "Mise à jour…" : "Tout mettre à jour"}
@@ -328,6 +355,70 @@ function Admin() {
           </Button>
         </div>
       </div>
+
+      <div className="mb-4 grid gap-4 rounded-lg border border-border bg-card p-4 md:grid-cols-2">
+        <div>
+          <h2 className="mb-2 text-sm font-bold">⏰ Mise à jour automatique</h2>
+          <div className="space-y-2 text-sm">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-[var(--mv-pink)]"
+                checked={schedState.enabled}
+                onChange={(e) => setSched({ ...schedState, enabled: e.target.checked })}
+              />
+              Activer la planification quotidienne
+            </label>
+            <label className="flex items-center gap-2">
+              <span className="text-muted-foreground">Heure (UTC)</span>
+              <select
+                className="rounded-md border border-border bg-background px-2 py-1"
+                value={schedState.hour_utc}
+                onChange={(e) => setSched({ ...schedState, hour_utc: Number(e.target.value) })}
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, "0")}:00
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-[var(--mv-pink)]"
+                checked={schedState.include_completed}
+                onChange={(e) => setSched({ ...schedState, include_completed: e.target.checked })}
+              />
+              Inclure les manhwas terminés
+            </label>
+            <Button size="sm" onClick={() => saveSched.mutate(schedState)} disabled={saveSched.isPending}>
+              Enregistrer
+            </Button>
+          </div>
+        </div>
+
+        <div>
+          <h2 className="mb-2 text-sm font-bold">📜 Journal des exécutions</h2>
+          {!runs.data?.length ? (
+            <p className="text-xs text-muted-foreground">Aucune exécution pour le moment.</p>
+          ) : (
+            <ul className="max-h-48 space-y-1 overflow-auto text-xs">
+              {runs.data.map((r) => (
+                <li key={r.id} className="flex justify-between gap-2 rounded bg-surface-2 px-2 py-1">
+                  <span className="truncate">
+                    {new Date(r.started_at).toLocaleString("fr-FR")} · {r.trigger === "scheduled" ? "auto" : "manuel"}
+                  </span>
+                  <span className={r.failed ? "text-amber-500" : "text-emerald-500"}>
+                    {r.succeeded}/{r.total} ok
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
 
       {bulkUpd && (
         <div className="mb-4 rounded-lg border border-border bg-card p-3">

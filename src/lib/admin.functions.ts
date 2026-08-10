@@ -60,6 +60,22 @@ export const upsertManga = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Lightweight toggle so marking a manhwa "terminé" never re-validates its chapters. */
+export const setMangaCompleted = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ id: z.string().uuid(), is_completed: z.boolean() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const supabaseAdmin = await assertAdmin(context.userId);
+    const { error } = await supabaseAdmin
+      .from("library")
+      .update({ is_completed: data.is_completed })
+      .eq("id", data.id);
+    if (error) throw new Error("Échec de la mise à jour");
+    return { ok: true };
+  });
+
 export const deleteManga = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
