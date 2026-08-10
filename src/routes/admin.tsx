@@ -26,6 +26,7 @@ type FormState = {
   col: number;
   cover: string;
   is_new: boolean;
+  is_completed: boolean;
   chapters: Array<{ urls: string[] }>;
 };
 
@@ -46,6 +47,7 @@ const emptyForm = (): FormState => ({
   col: 0,
   cover: "",
   is_new: false,
+  is_completed: false,
   chapters: [],
 });
 
@@ -98,6 +100,7 @@ function Admin() {
         col: Number(manga.col) || 0,
         cover: manga.cover || null,
         is_new: manga.is_new,
+        is_completed: manga.is_completed,
         chapters: withPages,
       },
     });
@@ -129,14 +132,22 @@ function Admin() {
   // avec une concurrence limitée (évite les timeouts).
   const runUpdateAll = async () => {
     if (!library.length || bulkUpd) return;
-    if (!confirm(`Mettre à jour les chapitres des ${library.length} manhwa(s) ? Cela peut prendre plusieurs minutes.`)) return;
+    const targets = library.filter((m) => !m.is_completed);
+    const skipped = library.length - targets.length;
+    if (!targets.length) return toast.info("Tous les manhwas sont marqués terminés");
+    if (
+      !confirm(
+        `Mettre à jour les chapitres de ${targets.length} manhwa(s)${skipped ? ` (${skipped} terminé(s) ignoré(s))` : ""} ? Cela peut prendre plusieurs minutes.`,
+      )
+    )
+      return;
     const BATCH = 3;
     let ok = 0;
     let done = 0;
     const failed: string[] = [];
-    for (let i = 0; i < library.length; i += BATCH) {
-      const slice = library.slice(i, i + BATCH);
-      setBulkUpd({ index: done, total: library.length, title: slice.map((m) => m.title).join(", ") });
+    for (let i = 0; i < targets.length; i += BATCH) {
+      const slice = targets.slice(i, i + BATCH);
+      setBulkUpd({ index: done, total: targets.length, title: slice.map((m) => m.title).join(", ") });
       try {
         const { results } = await updateMangaBatch({
           data: { ids: slice.map((m) => m.id), concurrency: 2 },
@@ -149,7 +160,7 @@ function Admin() {
         for (const m of slice) failed.push(m.title);
       }
       done += slice.length;
-      setBulkUpd({ index: done, total: library.length, title: slice.map((m) => m.title).join(", ") });
+      setBulkUpd({ index: done, total: targets.length, title: slice.map((m) => m.title).join(", ") });
     }
     setBulkUpd(null);
     qc.invalidateQueries({ queryKey: ["library"] });
@@ -175,6 +186,7 @@ function Admin() {
           col: Number(f.col) || 0,
           cover: f.cover.trim() || null,
           is_new: f.is_new,
+          is_completed: f.is_completed,
           chapters: f.chapters,
         },
       });
@@ -195,6 +207,28 @@ function Admin() {
       toast.success("Supprimé");
       qc.invalidateQueries({ queryKey: ["library"] });
     },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const toggleCompleted = useMutation({
+    mutationFn: async (m: Manga) => {
+      await upsertManga({
+        data: {
+          id: m.id,
+          title: m.title,
+          genre: m.genre,
+          stars: Number(m.stars) || 0,
+          col: Number(m.col) || 0,
+          cover: m.cover || null,
+          is_new: m.is_new,
+          is_completed: !m.is_completed,
+          chapters: ((m.chapters ?? []) as Array<{ urls?: string[] }>).map((c) => ({
+            urls: c.urls ?? [],
+          })),
+        },
+      });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["library"] }),
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -233,6 +267,7 @@ function Admin() {
       col: m.col,
       cover: m.cover ?? "",
       is_new: m.is_new,
+      is_completed: m.is_completed,
       chapters: ((m.chapters ?? []) as Array<{ urls?: string[] }>).map((c) => ({
         urls: c.urls ?? [],
       })),
@@ -325,6 +360,7 @@ function Admin() {
             <tr>
               <th className="p-3 w-16">Cover</th>
               <th className="p-3">Titre</th>
+              <th className="p-3 w-24" title="Ne sera pas mis à jour automatiquement">Terminé</th>
               <th className="p-3">Genre</th>
               <th className="p-3">Chap.</th>
               <th className="p-3">★</th>
@@ -353,6 +389,17 @@ function Admin() {
                   )}
                 </td>
                 <td className="p-3 font-medium">{m.title}</td>
+                <td className="p-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--mv-pink)]"
+                      checked={m.is_completed}
+                      onChange={() => toggleCompleted.mutate(m)}
+                      aria-label={`Marquer ${m.title} comme terminé`}
+                    />
+                  </label>
+                </td>
 
                 <td className="p-3 text-muted-foreground">{m.genre}</td>
                 <td className="p-3">{m.chapters?.length ?? 0}</td>
@@ -387,7 +434,7 @@ function Admin() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                <td colSpan={8} className="p-8 text-center text-muted-foreground">
                   Aucun résultat
                 </td>
               </tr>
@@ -445,6 +492,16 @@ function Admin() {
                     </option>
                   ))}
                 </select>
+              </label>
+
+              <label className="flex items-center gap-2 self-end text-sm">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[var(--mv-pink)]"
+                  checked={form.is_completed}
+                  onChange={(e) => setForm({ ...form, is_completed: e.target.checked })}
+                />
+                <span className="text-muted-foreground">Terminé (exclu des mises à jour)</span>
               </label>
 
               <label className="text-sm">
