@@ -150,7 +150,7 @@ function Admin() {
   // avec une concurrence limitée (évite les timeouts).
   const runUpdateAll = async () => {
     if (!library.length || bulkUpd) return;
-    const targets = library.filter((m) => !m.is_completed);
+    const targets = includeCompleted ? library : library.filter((m) => !m.is_completed);
     const skipped = library.length - targets.length;
     if (!targets.length) return toast.info("Tous les manhwas sont marqués terminés");
     if (
@@ -182,6 +182,20 @@ function Admin() {
     }
     setBulkUpd(null);
     qc.invalidateQueries({ queryKey: ["library"] });
+    try {
+      await recordRun({
+        data: {
+          total: targets.length,
+          succeeded: ok,
+          failed: failed.length,
+          include_completed: includeCompleted,
+          failures: failed.slice(0, 50),
+        },
+      });
+      qc.invalidateQueries({ queryKey: ["update-runs"] });
+    } catch {
+      /* le journal ne doit pas bloquer la mise à jour */
+    }
     if (failed.length) {
       toast.warning(`${ok} mis à jour · ${failed.length} échec(s) : ${failed.slice(0, 5).join(", ")}${failed.length > 5 ? "…" : ""}`);
     } else {
