@@ -11,6 +11,7 @@ export type Manga = {
   col: number;
   cover: string | null;
   is_new: boolean;
+  is_completed: boolean;
   chapters: Array<{ urls?: string[] }> | null;
   updated_at: string;
 };
