@@ -336,7 +336,16 @@ function Admin() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-black">🛠 Admin — Catalogue</h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-[var(--mv-pink)]"
+              checked={includeCompleted}
+              onChange={(e) => setIncludeCompleted(e.target.checked)}
+            />
+            Inclure les manhwas terminés
+          </label>
           <Button variant="outline" onClick={runUpdateAll} disabled={!!bulkUpd} className="gap-1">
             <DownloadCloud className="h-4 w-4" />
             {bulkUpd ? "Mise à jour…" : "Tout mettre à jour"}
@@ -346,6 +355,70 @@ function Admin() {
           </Button>
         </div>
       </div>
+
+      <div className="mb-4 grid gap-4 rounded-lg border border-border bg-card p-4 md:grid-cols-2">
+        <div>
+          <h2 className="mb-2 text-sm font-bold">⏰ Mise à jour automatique</h2>
+          <div className="space-y-2 text-sm">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-[var(--mv-pink)]"
+                checked={schedState.enabled}
+                onChange={(e) => setSched({ ...schedState, enabled: e.target.checked })}
+              />
+              Activer la planification quotidienne
+            </label>
+            <label className="flex items-center gap-2">
+              <span className="text-muted-foreground">Heure (UTC)</span>
+              <select
+                className="rounded-md border border-border bg-background px-2 py-1"
+                value={schedState.hour_utc}
+                onChange={(e) => setSched({ ...schedState, hour_utc: Number(e.target.value) })}
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>
+                    {String(h).padStart(2, "0")}:00
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-[var(--mv-pink)]"
+                checked={schedState.include_completed}
+                onChange={(e) => setSched({ ...schedState, include_completed: e.target.checked })}
+              />
+              Inclure les manhwas terminés
+            </label>
+            <Button size="sm" onClick={() => saveSched.mutate(schedState)} disabled={saveSched.isPending}>
+              Enregistrer
+            </Button>
+          </div>
+        </div>
+
+        <div>
+          <h2 className="mb-2 text-sm font-bold">📜 Journal des exécutions</h2>
+          {!runs.data?.length ? (
+            <p className="text-xs text-muted-foreground">Aucune exécution pour le moment.</p>
+          ) : (
+            <ul className="max-h-48 space-y-1 overflow-auto text-xs">
+              {runs.data.map((r) => (
+                <li key={r.id} className="flex justify-between gap-2 rounded bg-surface-2 px-2 py-1">
+                  <span className="truncate">
+                    {new Date(r.started_at).toLocaleString("fr-FR")} · {r.trigger === "scheduled" ? "auto" : "manuel"}
+                  </span>
+                  <span className={r.failed ? "text-amber-500" : "text-emerald-500"}>
+                    {r.succeeded}/{r.total} ok
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
 
       {bulkUpd && (
         <div className="mb-4 rounded-lg border border-border bg-card p-3">
