@@ -188,6 +188,78 @@ export type Database = {
           },
         ]
       }
+      update_runs: {
+        Row: {
+          created_at: string
+          details: Json
+          failed: number
+          finished_at: string | null
+          id: string
+          include_completed: boolean
+          started_at: string
+          status: string
+          succeeded: number
+          total: number
+          trigger: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          details?: Json
+          failed?: number
+          finished_at?: string | null
+          id?: string
+          include_completed?: boolean
+          started_at?: string
+          status?: string
+          succeeded?: number
+          total?: number
+          trigger?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          details?: Json
+          failed?: number
+          finished_at?: string | null
+          id?: string
+          include_completed?: boolean
+          started_at?: string
+          status?: string
+          succeeded?: number
+          total?: number
+          trigger?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      update_schedule: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          hour_utc: number
+          id: boolean
+          include_completed: boolean
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          hour_utc?: number
+          id?: boolean
+          include_completed?: boolean
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          hour_utc?: number
+          id?: boolean
+          include_completed?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
