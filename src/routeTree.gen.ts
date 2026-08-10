@@ -18,6 +18,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as MangaSlugRouteImport } from './routes/manga.$slug'
 import { Route as MangaSlugChapterRouteImport } from './routes/manga.$slug.$chapter'
 import { Route as ApiPublicHooksSourceSmokeTestRouteImport } from './routes/api/public/hooks/source-smoke-test'
+import { Route as ApiPublicHooksScheduledUpdateRouteImport } from './routes/api/public/hooks/scheduled-update'
 
 const ProfilRoute = ProfilRouteImport.update({
   id: '/profil',
@@ -65,6 +66,12 @@ const ApiPublicHooksSourceSmokeTestRoute =
     path: '/api/public/hooks/source-smoke-test',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksScheduledUpdateRoute =
+  ApiPublicHooksScheduledUpdateRouteImport.update({
+    id: '/api/public/hooks/scheduled-update',
+    path: '/api/public/hooks/scheduled-update',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
+  '/api/public/hooks/scheduled-update': typeof ApiPublicHooksScheduledUpdateRoute
   '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
 }
 export interface FileRoutesByTo {
@@ -86,6 +94,7 @@ export interface FileRoutesByTo {
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
+  '/api/public/hooks/scheduled-update': typeof ApiPublicHooksScheduledUpdateRoute
   '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
 }
 export interface FileRoutesById {
@@ -98,6 +107,7 @@ export interface FileRoutesById {
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
+  '/api/public/hooks/scheduled-update': typeof ApiPublicHooksScheduledUpdateRoute
   '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
 }
 export interface FileRouteTypes {
@@ -111,6 +121,7 @@ export interface FileRouteTypes {
     | '/profil'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
+    | '/api/public/hooks/scheduled-update'
     | '/api/public/hooks/source-smoke-test'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -122,6 +133,7 @@ export interface FileRouteTypes {
     | '/profil'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
+    | '/api/public/hooks/scheduled-update'
     | '/api/public/hooks/source-smoke-test'
   id:
     | '__root__'
@@ -133,6 +145,7 @@ export interface FileRouteTypes {
     | '/profil'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
+    | '/api/public/hooks/scheduled-update'
     | '/api/public/hooks/source-smoke-test'
   fileRoutesById: FileRoutesById
 }
@@ -144,6 +157,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ProfilRoute: typeof ProfilRoute
   MangaSlugRoute: typeof MangaSlugRouteWithChildren
+  ApiPublicHooksScheduledUpdateRoute: typeof ApiPublicHooksScheduledUpdateRoute
   ApiPublicHooksSourceSmokeTestRoute: typeof ApiPublicHooksSourceSmokeTestRoute
 }
 
@@ -212,6 +226,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSourceSmokeTestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/scheduled-update': {
+      id: '/api/public/hooks/scheduled-update'
+      path: '/api/public/hooks/scheduled-update'
+      fullPath: '/api/public/hooks/scheduled-update'
+      preLoaderRoute: typeof ApiPublicHooksScheduledUpdateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -235,6 +256,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ProfilRoute: ProfilRoute,
   MangaSlugRoute: MangaSlugRouteWithChildren,
+  ApiPublicHooksScheduledUpdateRoute: ApiPublicHooksScheduledUpdateRoute,
   ApiPublicHooksSourceSmokeTestRoute: ApiPublicHooksSourceSmokeTestRoute,
 }
 export const routeTree = rootRouteImport
