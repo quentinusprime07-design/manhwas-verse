@@ -53,6 +53,7 @@ export type Database = {
           id: string
           is_completed: boolean
           is_new: boolean
+          is_paused: boolean
           stars: number
           title: string
           updated_at: string
@@ -66,6 +67,7 @@ export type Database = {
           id?: string
           is_completed?: boolean
           is_new?: boolean
+          is_paused?: boolean
           stars?: number
           title: string
           updated_at?: string
@@ -79,6 +81,7 @@ export type Database = {
           id?: string
           is_completed?: boolean
           is_new?: boolean
+          is_paused?: boolean
           stars?: number
           title?: string
           updated_at?: string

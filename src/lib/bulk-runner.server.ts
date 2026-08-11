@@ -22,7 +22,10 @@ async function runWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Pr
 export async function runCatalogUpdate(opts: { trigger: string; includeCompleted: boolean }) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  let query = supabaseAdmin.from("library").select("id, title, is_completed");
+  let query = supabaseAdmin
+    .from("library")
+    .select("id, title, is_completed")
+    .eq("is_paused", false);
   if (!opts.includeCompleted) query = query.eq("is_completed", false);
   const { data: rows, error } = await query;
   if (error) throw new Error("Lecture du catalogue impossible");
