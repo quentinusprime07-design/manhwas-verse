@@ -247,23 +247,6 @@ function Home() {
         </Reveal>
       )}
 
-      {genres.map((g) => {
-        const items = lib.filter((m) => m.genre === g);
-        if (items.length === 0) return null;
-        return (
-          <Row key={g} title={g} accent="mv-purple">
-            <VirtualRow
-              items={items}
-              itemWidth={cm.itemWidth}
-              rowHeight={cm.rowHeight}
-              gap={cm.gap}
-              overscan={cm.overscan}
-              getKey={(m) => m.id}
-              renderItem={(m) => <MangaCard manga={m} size={cm.size} />}
-            />
-          </Row>
-        );
-      })}
 
       <Footer />
     </div>
