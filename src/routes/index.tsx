@@ -8,7 +8,7 @@ import { VirtualRow } from "@/components/VirtualRow";
 import { useCardMetrics } from "@/hooks/use-card-metrics";
 import { Footer } from "@/components/Footer";
 import { useLibrary, useHistory, type Manga } from "@/hooks/use-library";
-import { genres, slugify } from "@/lib/mv";
+import { slugify } from "@/lib/mv";
 
 export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): { q?: string } => ({
