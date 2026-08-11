@@ -15,6 +15,7 @@ const mangaSchema = z.object({
   cover: z.string().trim().max(2048).nullable(),
   is_new: z.boolean(),
   is_completed: z.boolean().default(false),
+  is_paused: z.boolean().default(false),
   chapters: z.array(chapterSchema).max(5000),
 });
 
@@ -47,6 +48,7 @@ export const upsertManga = createServerFn({ method: "POST" })
       cover: data.cover,
       is_new: data.is_new,
       is_completed: data.is_completed,
+      is_paused: data.is_paused,
       chapters: data.chapters as unknown as never,
       updated_at: new Date().toISOString(),
     };
