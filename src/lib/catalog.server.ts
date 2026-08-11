@@ -1,0 +1,84 @@
+const PHENIX_API = "https://api.phenix-scans.co";
+const POSEIDON_BASE = "https://poseidon-scans.net";
+const UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
+
+export type CatalogSource = "phenix-scans" | "poseidon-scans";
+
+export type CatalogEntry = {
+  source: CatalogSource;
+  title: string;
+  slug: string;
+  cover: string;
+  url: string;
+};
+
+/** Catalogue Phenix : API JSON publique et paginée. */
+async function listPhenix(page: number, search: string) {
+  const params = new URLSearchParams({ page: String(page), limit: "48" });
+  if (search) params.set("search", search);
+  const res = await fetch(`${PHENIX_API}/api/front/manga?${params}`, {
+    headers: {
+      "User-Agent": UA,
+      Accept: "application/json, text/plain, */*",
+      Origin: "https://phenix-scans.co",
+      Referer: "https://phenix-scans.co/",
+    },
+  });
+  if (!res.ok) throw new Error("Catalogue Phenix indisponible");
+  const body = (await res.json()) as {
+    mangas?: Array<{ title: string; slug: string; coverImage?: string }>;
+    pagination?: { currentPage?: number; totalPages?: number };
+  };
+  const entries: CatalogEntry[] = (body.mangas ?? []).map((m) => ({
+    source: "phenix-scans" as const,
+    title: m.title,
+    slug: m.slug,
+    cover: m.coverImage ? `${PHENIX_API}/${m.coverImage.replace(/^\/+/, "")}` : "",
+    url: `https://phenix-scans.co/manga/${m.slug}`,
+  }));
+  return { entries, totalPages: body.pagination?.totalPages ?? 1 };
+}
+
+async function firecrawlHtml(url: string): Promise<string> {
+  const key = process.env["FIRECRAWL_API_KEY"];
+  if (!key) throw new Error("Firecrawl non configuré (FIRECRAWL_API_KEY manquant)");
+  const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ url, formats: ["html"] }),
+  });
+  if (!res.ok) return "";
+  const body = (await res.json()) as { data?: { html?: string }; html?: string };
+  return body.data?.html ?? body.html ?? "";
+}
+
+function titleFromSlug(slug: string) {
+  return slug
+    .split("-")
+    .map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : w))
+    .join(" ");
+}
+
+/** Catalogue Poseidon : page /series scrapée via Firecrawl (Cloudflare). */
+async function listPoseidon(page: number, search: string) {
+  const html = await firecrawlHtml(`${POSEIDON_BASE}/series${page > 1 ? `?page=${page}` : ""}`);
+  const slugs = Array.from(
+    new Set(Array.from(html.matchAll(/\/serie\/([a-z0-9-]+)"/gi)).map((m) => m[1]!)),
+  );
+  const nq = search.toLowerCase();
+  const entries: CatalogEntry[] = slugs
+    .filter((s) => !nq || s.includes(nq.replace(/\s+/g, "-")))
+    .map((slug) => ({
+      source: "poseidon-scans" as const,
+      title: titleFromSlug(slug),
+      slug,
+      cover: `${POSEIDON_BASE}/api/covers/${slug}.webp`,
+      url: `${POSEIDON_BASE}/serie/${slug}`,
+    }));
+  return { entries, totalPages: entries.length ? page + 1 : page };
+}
+
+export async function listCatalog(source: CatalogSource, page: number, search: string) {
+  return source === "phenix-scans" ? listPhenix(page, search) : listPoseidon(page, search);
+}
