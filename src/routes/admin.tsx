@@ -5,7 +5,7 @@ import { Plus, Pencil, Trash2, X, Upload, DownloadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useLibrary, type Manga } from "@/hooks/use-library";
-import { upsertManga, deleteManga, setMangaCompleted } from "@/lib/admin.functions";
+import { upsertManga, deleteManga, setMangaCompleted, setMangaPaused } from "@/lib/admin.functions";
 import { detectChapterCount, probeChapterRange } from "@/lib/import.functions";
 import { updateMangaBatch } from "@/lib/bulk-import.functions";
 import { getSchedule, saveSchedule, listRuns, recordRun } from "@/lib/schedule.functions";
@@ -28,6 +28,7 @@ type FormState = {
   cover: string;
   is_new: boolean;
   is_completed: boolean;
+  is_paused: boolean;
   chapters: Array<{ urls: string[] }>;
 };
 
@@ -49,6 +50,7 @@ const emptyForm = (): FormState => ({
   cover: "",
   is_new: false,
   is_completed: false,
+  is_paused: false,
   chapters: [],
 });
 
@@ -119,6 +121,7 @@ function Admin() {
         cover: manga.cover || null,
         is_new: manga.is_new,
         is_completed: manga.is_completed,
+        is_paused: manga.is_paused,
         chapters: withPages,
       },
     });
@@ -150,12 +153,14 @@ function Admin() {
   // avec une concurrence limitée (évite les timeouts).
   const runUpdateAll = async () => {
     if (!library.length || bulkUpd) return;
-    const targets = includeCompleted ? library : library.filter((m) => !m.is_completed);
+    const targets = (includeCompleted ? library : library.filter((m) => !m.is_completed)).filter(
+      (m) => !m.is_paused,
+    );
     const skipped = library.length - targets.length;
     if (!targets.length) return toast.info("Tous les manhwas sont marqués terminés");
     if (
       !confirm(
-        `Mettre à jour les chapitres de ${targets.length} manhwa(s)${skipped ? ` (${skipped} terminé(s) ignoré(s))` : ""} ? Cela peut prendre plusieurs minutes.`,
+        `Mettre à jour les chapitres de ${targets.length} manhwa(s)${skipped ? ` (${skipped} terminé(s)/en pause ignoré(s))` : ""} ? Cela peut prendre plusieurs minutes.`,
       )
     )
       return;
@@ -219,6 +224,7 @@ function Admin() {
           cover: f.cover.trim() || null,
           is_new: f.is_new,
           is_completed: f.is_completed,
+          is_paused: f.is_paused,
           chapters: f.chapters,
         },
       });
@@ -245,6 +251,14 @@ function Admin() {
   const toggleCompleted = useMutation({
     mutationFn: async (m: Manga) => {
       await setMangaCompleted({ data: { id: m.id, is_completed: !m.is_completed } });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["library"] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const togglePaused = useMutation({
+    mutationFn: async (m: Manga) => {
+      await setMangaPaused({ data: { id: m.id, is_paused: !m.is_paused } });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["library"] }),
     onError: (e: Error) => toast.error(e.message),
@@ -286,6 +300,7 @@ function Admin() {
       cover: m.cover ?? "",
       is_new: m.is_new,
       is_completed: m.is_completed,
+      is_paused: m.is_paused,
       chapters: ((m.chapters ?? []) as Array<{ urls?: string[] }>).map((c) => ({
         urls: c.urls ?? [],
       })),
@@ -452,6 +467,7 @@ function Admin() {
               <th className="p-3 w-16">Cover</th>
               <th className="p-3">Titre</th>
               <th className="p-3 w-24" title="Ne sera pas mis à jour automatiquement">Terminé</th>
+              <th className="p-3 w-24" title="Exclu des mises à jour (reprise plus tard)">En pause</th>
               <th className="p-3">Genre</th>
               <th className="p-3">Chap.</th>
               <th className="p-3">★</th>
@@ -488,6 +504,17 @@ function Admin() {
                       checked={m.is_completed}
                       onChange={() => toggleCompleted.mutate(m)}
                       aria-label={`Marquer ${m.title} comme terminé`}
+                    />
+                  </label>
+                </td>
+                <td className="p-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--mv-purple)]"
+                      checked={m.is_paused}
+                      onChange={() => togglePaused.mutate(m)}
+                      aria-label={`Mettre ${m.title} en pause`}
                     />
                   </label>
                 </td>
@@ -593,6 +620,15 @@ function Admin() {
                   onChange={(e) => setForm({ ...form, is_completed: e.target.checked })}
                 />
                 <span className="text-muted-foreground">Terminé (exclu des mises à jour)</span>
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[var(--mv-purple)]"
+                  checked={form.is_paused}
+                  onChange={(e) => setForm({ ...form, is_paused: e.target.checked })}
+                />
+                <span className="text-muted-foreground">En pause (exclu des mises à jour)</span>
               </label>
 
               <label className="text-sm">
