@@ -87,3 +87,19 @@ export const deleteManga = createServerFn({ method: "POST" })
     if (error) throw new Error("Échec de la suppression");
     return { ok: true };
   });
+
+/** Idem pour le statut « en pause » (exclu des mises à jour globales). */
+export const setMangaPaused = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ id: z.string().uuid(), is_paused: z.boolean() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const supabaseAdmin = await assertAdmin(context.userId);
+    const { error } = await supabaseAdmin
+      .from("library")
+      .update({ is_paused: data.is_paused })
+      .eq("id", data.id);
+    if (error) throw new Error("Échec de la mise à jour");
+    return { ok: true };
+  });
