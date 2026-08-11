@@ -1,0 +1,193 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { browseCatalog, importCatalogEntry } from "@/lib/catalog.functions";
+import { genres } from "@/lib/mv";
+
+type Source = "phenix-scans" | "poseidon-scans";
+
+const sourceLabels: Record<Source, string> = {
+  "phenix-scans": "Phenix Scans",
+  "poseidon-scans": "Poseidon Scans",
+};
+
+/** Parcourt le catalogue d'une source et importe les titres cochés. */
+export function CatalogBrowser() {
+  const qc = useQueryClient();
+  const [source, setSource] = useState<Source>("phenix-scans");
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [genre, setGenre] = useState<string>(genres[0]);
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const [progress, setProgress] = useState<{ done: number; total: number; title: string } | null>(null);
+
+  const catalog = useQuery({
+    queryKey: ["catalog", source, page, search],
+    queryFn: () => browseCatalog({ data: { source, page, search } }),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const entries = catalog.data?.entries ?? [];
+  const selected = entries.filter((e) => picked[`${e.source}:${e.slug}`]);
+
+  const runImport = useMutation({
+    mutationFn: async () => {
+      let ok = 0;
+      const failed: string[] = [];
+      for (const [i, e] of selected.entries()) {
+        setProgress({ done: i, total: selected.length, title: e.title });
+        try {
+          await importCatalogEntry({
+            data: {
+              source: e.source,
+              slug: e.slug,
+              title: e.title,
+              cover: e.cover,
+              genre,
+            },
+          });
+          ok++;
+        } catch (err) {
+          failed.push(`${e.title} (${(err as Error).message})`);
+        }
+      }
+      setProgress(null);
+      return { ok, failed };
+    },
+    onSuccess: ({ ok, failed }) => {
+      qc.invalidateQueries({ queryKey: ["library"] });
+      setPicked({});
+      if (failed.length) toast.warning(`${ok} importé(s) · ${failed.length} échec(s) : ${failed.slice(0, 3).join(", ")}`);
+      else toast.success(`${ok} manhwa(s) importé(s)`);
+    },
+    onError: (e: Error) => {
+      setProgress(null);
+      toast.error(e.message);
+    },
+  });
+
+  return (
+    <div className="mb-6 rounded-lg border border-border bg-card p-4">
+      <h2 className="mb-3 text-sm font-black uppercase tracking-wider">🌐 Catalogue des sites</h2>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <select
+          value={source}
+          onChange={(e) => {
+            setSource(e.target.value as Source);
+            setPage(1);
+            setPicked({});
+          }}
+          className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+        >
+          {(Object.keys(sourceLabels) as Source[]).map((s) => (
+            <option key={s} value={s}>
+              {sourceLabels[s]}
+            </option>
+          ))}
+        </select>
+        <Input
+          placeholder="Filtrer par titre…"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          className="max-w-xs"
+        />
+        <select
+          value={genre}
+          onChange={(e) => setGenre(e.target.value)}
+          className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+          title="Genre appliqué aux titres importés"
+        >
+          {genres.map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
+        </select>
+        <Button
+          size="sm"
+          disabled={!selected.length || runImport.isPending}
+          onClick={() => runImport.mutate()}
+        >
+          Importer ({selected.length})
+        </Button>
+      </div>
+
+      {progress && (
+        <div className="mb-3">
+          <div className="mb-1 flex justify-between text-xs text-muted-foreground">
+            <span className="truncate">
+              {progress.done + 1}/{progress.total} · {progress.title}
+            </span>
+            <span>{Math.round((progress.done / progress.total) * 100)}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+            <div
+              className="h-full bg-brand-gradient transition-all"
+              style={{ width: `${(progress.done / progress.total) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {catalog.isLoading ? (
+        <p className="text-xs text-muted-foreground">Chargement du catalogue…</p>
+      ) : catalog.isError ? (
+        <p className="text-xs text-destructive">{(catalog.error as Error).message}</p>
+      ) : !entries.length ? (
+        <p className="text-xs text-muted-foreground">Aucun titre trouvé.</p>
+      ) : (
+        <div className="grid max-h-[420px] grid-cols-2 gap-3 overflow-auto sm:grid-cols-4 lg:grid-cols-6">
+          {entries.map((e) => {
+            const key = `${e.source}:${e.slug}`;
+            const on = !!picked[key];
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setPicked((p) => ({ ...p, [key]: !on }))}
+                className={`overflow-hidden rounded-lg border text-left transition ${on ? "border-[var(--mv-pink)] ring-2 ring-[var(--mv-pink)]" : "border-border"}`}
+              >
+                <img
+                  src={e.cover}
+                  alt={e.title}
+                  loading="lazy"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className="h-40 w-full bg-surface-2 object-cover"
+                  onError={(ev) => {
+                    ev.currentTarget.style.visibility = "hidden";
+                  }}
+                />
+                <span className="block truncate px-2 py-1.5 text-xs">{e.title}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mt-3 flex items-center gap-2 text-xs">
+        <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+          Précédent
+        </Button>
+        <span className="text-muted-foreground">
+          Page {page}
+          {catalog.data?.totalPages ? ` / ${catalog.data.totalPages}` : ""}
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!!catalog.data && page >= (catalog.data.totalPages ?? 1)}
+          onClick={() => setPage((p) => p + 1)}
+        >
+          Suivant
+        </Button>
+      </div>
+    </div>
+  );
+}
