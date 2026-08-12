@@ -44,9 +44,14 @@ function Home() {
     })
     .filter(Boolean) as { manga: Manga; h: { chapter_index: number; manga_id: string } }[];
 
-  // News + Top 10
+  // News + Top 10 + derniers chapitres
   const news = lib.filter((m) => m.is_new).slice(0, 12);
   const top10 = [...lib].sort((a, b) => b.stars - a.stars).slice(0, 10);
+  const latest = [...lib]
+    .filter((m) => (m.chapters?.length ?? 0) > 0)
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+    .slice(0, 15);
+
 
   // Résultats de recherche
   const results = q
@@ -247,8 +252,40 @@ function Home() {
         </Reveal>
       )}
 
+      {latest.length > 0 && (
+        <Row title="Derniers chapitres" accent="mv-purple">
+          <VirtualRow
+            items={latest}
+            itemWidth={cm.itemWidth}
+            rowHeight={cm.rowHeight}
+            gap={cm.gap}
+            overscan={cm.overscan}
+            getKey={(m) => m.id}
+            renderItem={(m) => {
+              const n = m.chapters?.length ?? 0;
+              return (
+                <Link
+                  to="/manga/$slug/$chapter"
+                  params={{ slug: slugify(m.title), chapter: String(Math.max(n, 1)) }}
+                  className="block"
+                >
+                  <div className="relative">
+                    <MangaCard manga={m} size={cm.size} />
+                    {n > 0 && (
+                      <span className="pointer-events-none absolute bottom-9 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        Ch. {n}
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              );
+            }}
+          />
+        </Row>
+      )}
 
       <Footer />
+
     </div>
   );
 }
