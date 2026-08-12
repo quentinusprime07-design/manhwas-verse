@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { browseCatalog, importCatalogEntry } from "@/lib/catalog.functions";
 import { genres } from "@/lib/mv";
+import { useLibrary } from "@/hooks/use-library";
 
 type Source = "phenix-scans" | "poseidon-scans";
 
@@ -12,6 +13,16 @@ const sourceLabels: Record<Source, string> = {
   "phenix-scans": "Phenix Scans",
   "poseidon-scans": "Poseidon Scans",
 };
+
+/** Normalise un titre pour comparer catalogue et bibliothèque. */
+const normTitle = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
 
 /** Parcourt le catalogue d'une source et importe les titres cochés. */
 export function CatalogBrowser() {
@@ -23,14 +34,18 @@ export function CatalogBrowser() {
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [progress, setProgress] = useState<{ done: number; total: number; title: string } | null>(null);
 
+  const { data: lib = [] } = useLibrary();
+  const existing = new Set(lib.map((m) => normTitle(m.title)));
+
   const catalog = useQuery({
     queryKey: ["catalog", source, page, search],
     queryFn: () => browseCatalog({ data: { source, page, search } }),
     staleTime: 5 * 60 * 1000,
   });
 
-  const entries = catalog.data?.entries ?? [];
+  const entries = (catalog.data?.entries ?? []).filter((e) => !existing.has(normTitle(e.title)));
   const selected = entries.filter((e) => picked[`${e.source}:${e.slug}`]);
+
 
   const runImport = useMutation({
     mutationFn: async () => {
