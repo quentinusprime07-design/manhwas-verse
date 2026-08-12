@@ -64,13 +64,8 @@ export function VirtualRow<T>({
         ref={parentRef}
         className="hscroll pb-2"
         style={{ height: rowHeight, contain: "layout paint" }}
-        onWheel={(e) => {
-          // Molette verticale -> défilement horizontal de la rangée
-          if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && parentRef.current) {
-            parentRef.current.scrollLeft += e.deltaY;
-          }
-        }}
       >
+
         <div
           className="relative"
           style={{ width: virtualizer.getTotalSize(), height: "100%" }}
