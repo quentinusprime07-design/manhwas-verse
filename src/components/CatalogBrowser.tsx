@@ -112,18 +112,22 @@ export function CatalogBrowser() {
           }}
           className="max-w-xs"
         />
-        <select
-          value={genre}
-          onChange={(e) => setGenre(e.target.value)}
-          className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
-          title="Genre appliqué aux titres importés"
-        >
-          {genres.map((g) => (
-            <option key={g} value={g}>
-              {g}
-            </option>
-          ))}
-        </select>
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          Genre à l'import :
+          <select
+            value={genre}
+            onChange={(e) => setGenre(e.target.value)}
+            className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+            title="Genre attribué aux titres importés (les sites ne fournissent pas de genre)"
+          >
+            {genres.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <Button
           size="sm"
           disabled={!selected.length || runImport.isPending}
