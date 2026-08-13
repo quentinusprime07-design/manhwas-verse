@@ -35,48 +35,23 @@ const genreCache = new Map<string, string[]>();
 async function phenixGenres(slug: string): Promise<string[]> {
   const hit = genreCache.get(slug);
   if (hit) return hit;
-  try {
-    const res = await fetch(`${PHENIX_API}/api/front/manga/${slug}`, {
-      headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://phenix-scans.co/" },
-    });
-    if (!res.ok) return [];
-    const body = (await res.json()) as { manga?: { genres?: Array<{ name?: string }> } };
-    const list = (body.manga?.genres ?? []).map((g) => g.name ?? "").filter(Boolean);
-    genreCache.set(slug, list);
-    return list;
-  } catch {
-    return [];
-  }
+  const body = await resilientJson<{ manga?: { genres?: Array<{ name?: string }> } }>(
+    `${PHENIX_API}/api/front/manga/${slug}`,
+  );
+  const list = (body?.manga?.genres ?? []).map((g) => g.name ?? "").filter(Boolean);
+  if (body) genreCache.set(slug, list);
+  return list;
 }
 
 /** Catalogue Phenix : API JSON publique et paginée. */
 async function listPhenix(page: number, search: string) {
   const params = new URLSearchParams({ page: String(page), limit: "48" });
   if (search) params.set("search", search);
-  let res: Response | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      res = await fetch(`${PHENIX_API}/api/front/manga?${params}`, {
-        headers: {
-          "User-Agent": UA,
-          Accept: "application/json, text/plain, */*",
-          Referer: "https://phenix-scans.co/",
-        },
-      });
-      if (res.ok) break;
-    } catch {
-      res = null;
-    }
-    await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
-  }
-  if (!res?.ok)
-    throw new Error(
-      `Catalogue Phenix indisponible${res ? ` (HTTP ${res.status})` : " (réseau)"} — réessayez dans un instant`,
-    );
-  const body = (await res.json()) as {
+  const body = await resilientJson<{
     mangas?: Array<{ title: string; slug: string; coverImage?: string }>;
     pagination?: { currentPage?: number; totalPages?: number };
-  };
+  }>(`${PHENIX_API}/api/front/manga?${params}`);
+  if (!body) throw new Error("Catalogue Phenix indisponible — réessayez dans un instant");
   const list = body.mangas ?? [];
   const genresBySlug = await pool(list, 4, (m) => phenixGenres(m.slug));
   const entries: CatalogEntry[] = list.map((m, i) => ({
@@ -89,6 +64,7 @@ async function listPhenix(page: number, search: string) {
   }));
   return { entries, totalPages: body.pagination?.totalPages ?? 1 };
 }
+
 
 async function firecrawlHtml(url: string): Promise<string> {
   const key = process.env["FIRECRAWL_API_KEY"];
