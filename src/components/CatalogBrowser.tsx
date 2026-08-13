@@ -120,7 +120,11 @@ export function CatalogBrowser() {
           Filtrer par genre :
           <select
             value={filterGenre}
-            onChange={(e) => setFilterGenre(e.target.value)}
+            onChange={(e) => {
+              setFilterGenre(e.target.value);
+              setPage(1);
+            }}
+
             disabled={!sourceGenres.length}
             className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground disabled:opacity-50"
             title={
