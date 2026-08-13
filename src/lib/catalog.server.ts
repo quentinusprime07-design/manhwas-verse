@@ -95,9 +95,17 @@ async function listPoseidon(page: number, search: string) {
       url: `${POSEIDON_BASE}/serie/${slug}`,
       genres: [],
     }));
-  return { entries, totalPages: entries.length ? page + 1 : page };
+  return { entries, totalPages: entries.length ? page + 1 : page, availableGenres: [] as string[] };
 }
 
-export async function listCatalog(source: CatalogSource, page: number, search: string) {
-  return source === "phenix-scans" ? listPhenix(page, search) : listPoseidon(page, search);
+export async function listCatalog(
+  source: CatalogSource,
+  page: number,
+  search: string,
+  genre = "",
+) {
+  return source === "phenix-scans"
+    ? listPhenix(page, search, genre)
+    : listPoseidon(page, search);
+
 }
