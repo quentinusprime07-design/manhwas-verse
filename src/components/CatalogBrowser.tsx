@@ -45,6 +45,8 @@ export function CatalogBrowser() {
   });
 
   const sourceGenres = catalog.data?.availableGenres ?? [];
+  // Le genre à l'import propose les mêmes thèmes que le filtre de la source
+  const importGenres = sourceGenres.length ? sourceGenres : (genres as readonly string[]);
   const entries = (catalog.data?.entries ?? []).filter((e) => !existing.has(normTitle(e.title)));
 
   const selected = entries.filter((e) => picked[`${e.source}:${e.slug}`]);
