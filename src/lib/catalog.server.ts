@@ -30,42 +30,32 @@ async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>
   return out;
 }
 
-/** Cache mémoire des genres pour éviter de re-solliciter la source. */
-const genreCache = new Map<string, string[]>();
-
-/** Genres d'un titre Phenix (uniquement dispo sur la fiche détaillée). */
-async function phenixGenres(slug: string): Promise<string[]> {
-  const hit = genreCache.get(slug);
-  if (hit) return hit;
-  const body = await resilientJson<{ manga?: { genres?: Array<{ name?: string }> } }>(
-    `${PHENIX_API}/api/front/manga/${slug}`,
-  );
-  const list = (body?.manga?.genres ?? []).map((g) => g.name ?? "").filter(Boolean);
-  if (body) genreCache.set(slug, list);
-  return list;
-}
-
-/** Catalogue Phenix : API JSON publique et paginée. */
-async function listPhenix(page: number, search: string) {
+/** Catalogue Phenix : API JSON publique, paginée et filtrable par genre. */
+async function listPhenix(page: number, search: string, genre: string) {
   const params = new URLSearchParams({ page: String(page), limit: "48" });
   if (search) params.set("search", search);
+  if (genre) params.set("genre", genre);
   const body = await resilientJson<{
     mangas?: Array<{ title: string; slug: string; coverImage?: string }>;
+    genres?: Array<{ name?: string }>;
     pagination?: { currentPage?: number; totalPages?: number };
   }>(`${PHENIX_API}/api/front/manga?${params}`);
   if (!body) throw new Error("Catalogue Phenix indisponible — réessayez dans un instant");
-  const list = body.mangas ?? [];
-  const genresBySlug = await pool(list, 4, (m) => phenixGenres(m.slug));
-  const entries: CatalogEntry[] = list.map((m, i) => ({
+  const entries: CatalogEntry[] = (body.mangas ?? []).map((m) => ({
     source: "phenix-scans" as const,
     title: m.title,
     slug: m.slug,
     cover: m.coverImage ? `${PHENIX_API}/${m.coverImage.replace(/^\/+/, "")}` : "",
     url: `https://phenix-scans.co/manga/${m.slug}`,
-    genres: genresBySlug[i] ?? [],
+    genres: genre ? [genre] : [],
   }));
-  return { entries, totalPages: body.pagination?.totalPages ?? 1 };
+  const availableGenres = (body.genres ?? [])
+    .map((g) => g.name ?? "")
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "fr"));
+  return { entries, totalPages: body.pagination?.totalPages ?? 1, availableGenres };
 }
+
 
 
 async function firecrawlHtml(url: string): Promise<string> {
