@@ -44,7 +44,13 @@ export function CatalogBrowser() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const entries = (catalog.data?.entries ?? []).filter((e) => !existing.has(normTitle(e.title)));
+  const available = (catalog.data?.entries ?? []).filter((e) => !existing.has(normTitle(e.title)));
+  const sourceGenres = Array.from(new Set(available.flatMap((e) => e.genres))).sort((a, b) =>
+    a.localeCompare(b, "fr"),
+  );
+  const entries = filterGenre
+    ? available.filter((e) => e.genres.some((g) => g.toLowerCase() === filterGenre.toLowerCase()))
+    : available;
   const selected = entries.filter((e) => picked[`${e.source}:${e.slug}`]);
 
 
