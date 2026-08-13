@@ -17,6 +17,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as MangaSlugRouteImport } from './routes/manga.$slug'
 import { Route as MangaSlugChapterRouteImport } from './routes/manga.$slug.$chapter'
+import { Route as ApiPublicPhenixProbeRouteImport } from './routes/api/public/phenix-probe'
 import { Route as ApiPublicHooksSourceSmokeTestRouteImport } from './routes/api/public/hooks/source-smoke-test'
 import { Route as ApiPublicHooksScheduledUpdateRouteImport } from './routes/api/public/hooks/scheduled-update'
 
@@ -60,6 +61,11 @@ const MangaSlugChapterRoute = MangaSlugChapterRouteImport.update({
   path: '/$chapter',
   getParentRoute: () => MangaSlugRoute,
 } as any)
+const ApiPublicPhenixProbeRoute = ApiPublicPhenixProbeRouteImport.update({
+  id: '/api/public/phenix-probe',
+  path: '/api/public/phenix-probe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksSourceSmokeTestRoute =
   ApiPublicHooksSourceSmokeTestRouteImport.update({
     id: '/api/public/hooks/source-smoke-test',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
+  '/api/public/phenix-probe': typeof ApiPublicPhenixProbeRoute
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
   '/api/public/hooks/scheduled-update': typeof ApiPublicHooksScheduledUpdateRoute
   '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
@@ -93,6 +100,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
+  '/api/public/phenix-probe': typeof ApiPublicPhenixProbeRoute
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
   '/api/public/hooks/scheduled-update': typeof ApiPublicHooksScheduledUpdateRoute
   '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
+  '/api/public/phenix-probe': typeof ApiPublicPhenixProbeRoute
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
   '/api/public/hooks/scheduled-update': typeof ApiPublicHooksScheduledUpdateRoute
   '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/profil'
     | '/manga/$slug'
+    | '/api/public/phenix-probe'
     | '/manga/$slug/$chapter'
     | '/api/public/hooks/scheduled-update'
     | '/api/public/hooks/source-smoke-test'
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/profil'
     | '/manga/$slug'
+    | '/api/public/phenix-probe'
     | '/manga/$slug/$chapter'
     | '/api/public/hooks/scheduled-update'
     | '/api/public/hooks/source-smoke-test'
@@ -144,6 +155,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/profil'
     | '/manga/$slug'
+    | '/api/public/phenix-probe'
     | '/manga/$slug/$chapter'
     | '/api/public/hooks/scheduled-update'
     | '/api/public/hooks/source-smoke-test'
@@ -157,6 +169,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ProfilRoute: typeof ProfilRoute
   MangaSlugRoute: typeof MangaSlugRouteWithChildren
+  ApiPublicPhenixProbeRoute: typeof ApiPublicPhenixProbeRoute
   ApiPublicHooksScheduledUpdateRoute: typeof ApiPublicHooksScheduledUpdateRoute
   ApiPublicHooksSourceSmokeTestRoute: typeof ApiPublicHooksSourceSmokeTestRoute
 }
@@ -219,6 +232,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MangaSlugChapterRouteImport
       parentRoute: typeof MangaSlugRoute
     }
+    '/api/public/phenix-probe': {
+      id: '/api/public/phenix-probe'
+      path: '/api/public/phenix-probe'
+      fullPath: '/api/public/phenix-probe'
+      preLoaderRoute: typeof ApiPublicPhenixProbeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/source-smoke-test': {
       id: '/api/public/hooks/source-smoke-test'
       path: '/api/public/hooks/source-smoke-test'
@@ -256,6 +276,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ProfilRoute: ProfilRoute,
   MangaSlugRoute: MangaSlugRouteWithChildren,
+  ApiPublicPhenixProbeRoute: ApiPublicPhenixProbeRoute,
   ApiPublicHooksScheduledUpdateRoute: ApiPublicHooksScheduledUpdateRoute,
   ApiPublicHooksSourceSmokeTestRoute: ApiPublicHooksSourceSmokeTestRoute,
 }
