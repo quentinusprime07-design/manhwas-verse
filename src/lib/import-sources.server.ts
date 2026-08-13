@@ -1,3 +1,5 @@
+import { resilientJson } from "./proxy-fetch.server";
+
 const ANIME_SAMA_BASE = "https://anime-sama.to/s2/scans";
 const RAIJIN_BASE = "https://raijin-scans.fr";
 const PHENIX_API = "https://api.phenix-scans.co";
