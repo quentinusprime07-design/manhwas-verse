@@ -107,6 +107,7 @@ async function listPoseidon(page: number, search: string) {
       slug,
       cover: `${POSEIDON_BASE}/api/covers/${slug}.webp`,
       url: `${POSEIDON_BASE}/serie/${slug}`,
+      genres: [],
     }));
   return { entries, totalPages: entries.length ? page + 1 : page };
 }
