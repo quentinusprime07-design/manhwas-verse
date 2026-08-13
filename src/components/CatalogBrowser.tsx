@@ -101,6 +101,7 @@ export function CatalogBrowser() {
             setSource(e.target.value as Source);
             setPage(1);
             setPicked({});
+            setFilterGenre("");
           }}
           className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
         >
