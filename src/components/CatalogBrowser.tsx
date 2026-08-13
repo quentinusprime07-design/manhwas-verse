@@ -31,6 +31,7 @@ export function CatalogBrowser() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [genre, setGenre] = useState<string>(genres[0]);
+  const [filterGenre, setFilterGenre] = useState<string>("");
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [progress, setProgress] = useState<{ done: number; total: number; title: string } | null>(null);
 
@@ -43,7 +44,13 @@ export function CatalogBrowser() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const entries = (catalog.data?.entries ?? []).filter((e) => !existing.has(normTitle(e.title)));
+  const available = (catalog.data?.entries ?? []).filter((e) => !existing.has(normTitle(e.title)));
+  const sourceGenres = Array.from(new Set(available.flatMap((e) => e.genres))).sort((a, b) =>
+    a.localeCompare(b, "fr"),
+  );
+  const entries = filterGenre
+    ? available.filter((e) => e.genres.some((g) => g.toLowerCase() === filterGenre.toLowerCase()))
+    : available;
   const selected = entries.filter((e) => picked[`${e.source}:${e.slug}`]);
 
 
@@ -94,6 +101,7 @@ export function CatalogBrowser() {
             setSource(e.target.value as Source);
             setPage(1);
             setPicked({});
+            setFilterGenre("");
           }}
           className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
         >
@@ -112,6 +120,27 @@ export function CatalogBrowser() {
           }}
           className="max-w-xs"
         />
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          Filtrer par genre :
+          <select
+            value={filterGenre}
+            onChange={(e) => setFilterGenre(e.target.value)}
+            disabled={!sourceGenres.length}
+            className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground disabled:opacity-50"
+            title={
+              sourceGenres.length
+                ? "Filtre les titres du catalogue selon leur genre réel"
+                : "Cette source ne fournit pas de genres"
+            }
+          >
+            <option value="">Tous les genres</option>
+            {sourceGenres.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           Genre à l'import :
           <select
@@ -183,7 +212,12 @@ export function CatalogBrowser() {
                     ev.currentTarget.style.visibility = "hidden";
                   }}
                 />
-                <span className="block truncate px-2 py-1.5 text-xs">{e.title}</span>
+                <span className="block truncate px-2 pt-1.5 text-xs">{e.title}</span>
+                {!!e.genres.length && (
+                  <span className="block truncate px-2 pb-1.5 text-[10px] text-muted-foreground">
+                    {e.genres.slice(0, 3).join(" · ")}
+                  </span>
+                )}
               </button>
             );
           })}
