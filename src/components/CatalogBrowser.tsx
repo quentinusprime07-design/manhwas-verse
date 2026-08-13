@@ -121,6 +121,27 @@ export function CatalogBrowser() {
           className="max-w-xs"
         />
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          Filtrer par genre :
+          <select
+            value={filterGenre}
+            onChange={(e) => setFilterGenre(e.target.value)}
+            disabled={!sourceGenres.length}
+            className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground disabled:opacity-50"
+            title={
+              sourceGenres.length
+                ? "Filtre les titres du catalogue selon leur genre réel"
+                : "Cette source ne fournit pas de genres"
+            }
+          >
+            <option value="">Tous les genres</option>
+            {sourceGenres.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           Genre à l'import :
           <select
             value={genre}
