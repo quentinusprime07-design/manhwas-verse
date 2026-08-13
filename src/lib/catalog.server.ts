@@ -11,7 +11,36 @@ export type CatalogEntry = {
   slug: string;
   cover: string;
   url: string;
+  genres: string[];
 };
+
+/** Exécute des tâches avec une concurrence limitée. */
+async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
+  const out: R[] = new Array(items.length);
+  let i = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      out[idx] = await fn(items[idx]!);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+/** Genres d'un titre Phenix (uniquement dispo sur la fiche détaillée). */
+async function phenixGenres(slug: string): Promise<string[]> {
+  try {
+    const res = await fetch(`${PHENIX_API}/api/front/manga/${slug}`, {
+      headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://phenix-scans.co/" },
+    });
+    if (!res.ok) return [];
+    const body = (await res.json()) as { manga?: { genres?: Array<{ name?: string }> } };
+    return (body.manga?.genres ?? []).map((g) => g.name ?? "").filter(Boolean);
+  } catch {
+    return [];
+  }
+}
 
 /** Catalogue Phenix : API JSON publique et paginée. */
 async function listPhenix(page: number, search: string) {
