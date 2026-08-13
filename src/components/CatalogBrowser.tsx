@@ -212,7 +212,12 @@ export function CatalogBrowser() {
                     ev.currentTarget.style.visibility = "hidden";
                   }}
                 />
-                <span className="block truncate px-2 py-1.5 text-xs">{e.title}</span>
+                <span className="block truncate px-2 pt-1.5 text-xs">{e.title}</span>
+                {!!e.genres.length && (
+                  <span className="block truncate px-2 pb-1.5 text-[10px] text-muted-foreground">
+                    {e.genres.slice(0, 3).join(" · ")}
+                  </span>
+                )}
               </button>
             );
           })}
