@@ -59,12 +59,15 @@ async function listPhenix(page: number, search: string) {
     mangas?: Array<{ title: string; slug: string; coverImage?: string }>;
     pagination?: { currentPage?: number; totalPages?: number };
   };
-  const entries: CatalogEntry[] = (body.mangas ?? []).map((m) => ({
+  const list = body.mangas ?? [];
+  const genresBySlug = await pool(list, 8, (m) => phenixGenres(m.slug));
+  const entries: CatalogEntry[] = list.map((m, i) => ({
     source: "phenix-scans" as const,
     title: m.title,
     slug: m.slug,
     cover: m.coverImage ? `${PHENIX_API}/${m.coverImage.replace(/^\/+/, "")}` : "",
     url: `https://phenix-scans.co/manga/${m.slug}`,
+    genres: genresBySlug[i] ?? [],
   }));
   return { entries, totalPages: body.pagination?.totalPages ?? 1 };
 }
