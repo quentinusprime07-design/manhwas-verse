@@ -31,6 +31,7 @@ export function CatalogBrowser() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [genre, setGenre] = useState<string>(genres[0]);
+  const [filterGenre, setFilterGenre] = useState<string>("");
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [progress, setProgress] = useState<{ done: number; total: number; title: string } | null>(null);
 
