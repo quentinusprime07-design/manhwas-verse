@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      cron_auth: {
+        Row: {
+          created_at: string
+          id: boolean
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          id?: boolean
+          token: string
+        }
+        Update: {
+          created_at?: string
+          id?: boolean
+          token?: string
+        }
+        Relationships: []
+      }
       favorites: {
         Row: {
           created_at: string
