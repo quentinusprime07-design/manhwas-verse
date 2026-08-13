@@ -28,15 +28,22 @@ async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>
   return out;
 }
 
+/** Cache mémoire des genres pour éviter de re-solliciter la source. */
+const genreCache = new Map<string, string[]>();
+
 /** Genres d'un titre Phenix (uniquement dispo sur la fiche détaillée). */
 async function phenixGenres(slug: string): Promise<string[]> {
+  const hit = genreCache.get(slug);
+  if (hit) return hit;
   try {
     const res = await fetch(`${PHENIX_API}/api/front/manga/${slug}`, {
       headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://phenix-scans.co/" },
     });
     if (!res.ok) return [];
     const body = (await res.json()) as { manga?: { genres?: Array<{ name?: string }> } };
-    return (body.manga?.genres ?? []).map((g) => g.name ?? "").filter(Boolean);
+    const list = (body.manga?.genres ?? []).map((g) => g.name ?? "").filter(Boolean);
+    genreCache.set(slug, list);
+    return list;
   } catch {
     return [];
   }
@@ -46,21 +53,32 @@ async function phenixGenres(slug: string): Promise<string[]> {
 async function listPhenix(page: number, search: string) {
   const params = new URLSearchParams({ page: String(page), limit: "48" });
   if (search) params.set("search", search);
-  const res = await fetch(`${PHENIX_API}/api/front/manga?${params}`, {
-    headers: {
-      "User-Agent": UA,
-      Accept: "application/json, text/plain, */*",
-      Origin: "https://phenix-scans.co",
-      Referer: "https://phenix-scans.co/",
-    },
-  });
-  if (!res.ok) throw new Error("Catalogue Phenix indisponible");
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      res = await fetch(`${PHENIX_API}/api/front/manga?${params}`, {
+        headers: {
+          "User-Agent": UA,
+          Accept: "application/json, text/plain, */*",
+          Referer: "https://phenix-scans.co/",
+        },
+      });
+      if (res.ok) break;
+    } catch {
+      res = null;
+    }
+    await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+  }
+  if (!res?.ok)
+    throw new Error(
+      `Catalogue Phenix indisponible${res ? ` (HTTP ${res.status})` : " (réseau)"} — réessayez dans un instant`,
+    );
   const body = (await res.json()) as {
     mangas?: Array<{ title: string; slug: string; coverImage?: string }>;
     pagination?: { currentPage?: number; totalPages?: number };
   };
   const list = body.mangas ?? [];
-  const genresBySlug = await pool(list, 8, (m) => phenixGenres(m.slug));
+  const genresBySlug = await pool(list, 4, (m) => phenixGenres(m.slug));
   const entries: CatalogEntry[] = list.map((m, i) => ({
     source: "phenix-scans" as const,
     title: m.title,
