@@ -1,3 +1,5 @@
+import { resilientJson } from "./proxy-fetch.server";
+
 const PHENIX_API = "https://api.phenix-scans.co";
 const POSEIDON_BASE = "https://poseidon-scans.net";
 const UA =
@@ -28,67 +30,33 @@ async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>
   return out;
 }
 
-/** Cache mémoire des genres pour éviter de re-solliciter la source. */
-const genreCache = new Map<string, string[]>();
-
-/** Genres d'un titre Phenix (uniquement dispo sur la fiche détaillée). */
-async function phenixGenres(slug: string): Promise<string[]> {
-  const hit = genreCache.get(slug);
-  if (hit) return hit;
-  try {
-    const res = await fetch(`${PHENIX_API}/api/front/manga/${slug}`, {
-      headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://phenix-scans.co/" },
-    });
-    if (!res.ok) return [];
-    const body = (await res.json()) as { manga?: { genres?: Array<{ name?: string }> } };
-    const list = (body.manga?.genres ?? []).map((g) => g.name ?? "").filter(Boolean);
-    genreCache.set(slug, list);
-    return list;
-  } catch {
-    return [];
-  }
-}
-
-/** Catalogue Phenix : API JSON publique et paginée. */
-async function listPhenix(page: number, search: string) {
+/** Catalogue Phenix : API JSON publique, paginée et filtrable par genre. */
+async function listPhenix(page: number, search: string, genre: string) {
   const params = new URLSearchParams({ page: String(page), limit: "48" });
   if (search) params.set("search", search);
-  let res: Response | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      res = await fetch(`${PHENIX_API}/api/front/manga?${params}`, {
-        headers: {
-          "User-Agent": UA,
-          Accept: "application/json, text/plain, */*",
-          Referer: "https://phenix-scans.co/",
-        },
-      });
-      if (res.ok) break;
-    } catch {
-      res = null;
-    }
-    await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
-  }
-  if (!res?.ok)
-    throw new Error(
-      `Catalogue Phenix indisponible${res ? ` (HTTP ${res.status})` : " (réseau)"} — réessayez dans un instant`,
-    );
-  const body = (await res.json()) as {
+  if (genre) params.set("genre", genre);
+  const body = await resilientJson<{
     mangas?: Array<{ title: string; slug: string; coverImage?: string }>;
+    genres?: Array<{ name?: string }>;
     pagination?: { currentPage?: number; totalPages?: number };
-  };
-  const list = body.mangas ?? [];
-  const genresBySlug = await pool(list, 4, (m) => phenixGenres(m.slug));
-  const entries: CatalogEntry[] = list.map((m, i) => ({
+  }>(`${PHENIX_API}/api/front/manga?${params}`);
+  if (!body) throw new Error("Catalogue Phenix indisponible — réessayez dans un instant");
+  const entries: CatalogEntry[] = (body.mangas ?? []).map((m) => ({
     source: "phenix-scans" as const,
     title: m.title,
     slug: m.slug,
     cover: m.coverImage ? `${PHENIX_API}/${m.coverImage.replace(/^\/+/, "")}` : "",
     url: `https://phenix-scans.co/manga/${m.slug}`,
-    genres: genresBySlug[i] ?? [],
+    genres: genre ? [genre] : [],
   }));
-  return { entries, totalPages: body.pagination?.totalPages ?? 1 };
+  const availableGenres = (body.genres ?? [])
+    .map((g) => g.name ?? "")
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b, "fr"));
+  return { entries, totalPages: body.pagination?.totalPages ?? 1, availableGenres };
 }
+
+
 
 async function firecrawlHtml(url: string): Promise<string> {
   const key = process.env["FIRECRAWL_API_KEY"];
@@ -127,9 +95,17 @@ async function listPoseidon(page: number, search: string) {
       url: `${POSEIDON_BASE}/serie/${slug}`,
       genres: [],
     }));
-  return { entries, totalPages: entries.length ? page + 1 : page };
+  return { entries, totalPages: entries.length ? page + 1 : page, availableGenres: [] as string[] };
 }
 
-export async function listCatalog(source: CatalogSource, page: number, search: string) {
-  return source === "phenix-scans" ? listPhenix(page, search) : listPoseidon(page, search);
+export async function listCatalog(
+  source: CatalogSource,
+  page: number,
+  search: string,
+  genre = "",
+) {
+  return source === "phenix-scans"
+    ? listPhenix(page, search, genre)
+    : listPoseidon(page, search);
+
 }

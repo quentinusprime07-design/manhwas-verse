@@ -1,3 +1,5 @@
+import { resilientJson } from "./proxy-fetch.server";
+
 const ANIME_SAMA_BASE = "https://anime-sama.to/s2/scans";
 const RAIJIN_BASE = "https://raijin-scans.fr";
 const PHENIX_API = "https://api.phenix-scans.co";
@@ -248,24 +250,15 @@ function phenixSlugCandidates(input: string) {
 }
 
 async function phenixJson<T>(path: string): Promise<T | null> {
-  try {
-    const res = await fetch(`${PHENIX_API}${path}`, {
-      headers: {
-        "User-Agent": UA,
-        Accept: "application/json, text/plain, */*",
-        Origin: "https://phenix-scans.co",
-        Referer: "https://phenix-scans.co/",
-      },
-    });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { success?: boolean; data?: T } | T;
-    if (typeof body === "object" && body && "success" in body && body.success === false) return null;
-    if (typeof body === "object" && body && "data" in body) return (body.data ?? null) as T | null;
-    return body as T;
-  } catch {
-    return null;
-  }
+  const body = await resilientJson<{ success?: boolean; data?: T } | T>(`${PHENIX_API}${path}`, {
+    Origin: "https://phenix-scans.co",
+  });
+  if (!body) return null;
+  if (typeof body === "object" && "success" in body && body.success === false) return null;
+  if (typeof body === "object" && "data" in body) return (body.data ?? null) as T | null;
+  return body as T;
 }
+
 
 async function fetchPhenixChapters(slug: string): Promise<{ mangaId: string; chapters: PhenixChapter[] } | null> {
   const manga = await phenixJson<{ id: string }>(`/api/manga/${encodeURIComponent(slug)}`);
