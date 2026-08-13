@@ -15,13 +15,20 @@ export const browseCatalog = createServerFn({ method: "POST" })
         source: sourceEnum,
         page: z.number().int().min(1).max(100).default(1),
         search: z.string().trim().max(120).default(""),
+        genre: z.string().trim().max(60).default(""),
       })
       .parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ entries: CatalogEntry[]; totalPages: number }> => {
-    await assertImportAdmin(context.userId);
-    return listCatalog(data.source, data.page, data.search);
-  });
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<{ entries: CatalogEntry[]; totalPages: number; availableGenres: string[] }> => {
+      await assertImportAdmin(context.userId);
+      return listCatalog(data.source, data.page, data.search, data.genre);
+    },
+  );
+
 
 /**
  * Importe (ou met à jour) un titre du catalogue : couverture + tous les
