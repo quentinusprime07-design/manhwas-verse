@@ -39,18 +39,14 @@ export function CatalogBrowser() {
   const existing = new Set(lib.map((m) => normTitle(m.title)));
 
   const catalog = useQuery({
-    queryKey: ["catalog", source, page, search],
-    queryFn: () => browseCatalog({ data: { source, page, search } }),
+    queryKey: ["catalog", source, page, search, filterGenre],
+    queryFn: () => browseCatalog({ data: { source, page, search, genre: filterGenre } }),
     staleTime: 5 * 60 * 1000,
   });
 
-  const available = (catalog.data?.entries ?? []).filter((e) => !existing.has(normTitle(e.title)));
-  const sourceGenres = Array.from(new Set(available.flatMap((e) => e.genres))).sort((a, b) =>
-    a.localeCompare(b, "fr"),
-  );
-  const entries = filterGenre
-    ? available.filter((e) => e.genres.some((g) => g.toLowerCase() === filterGenre.toLowerCase()))
-    : available;
+  const sourceGenres = catalog.data?.availableGenres ?? [];
+  const entries = (catalog.data?.entries ?? []).filter((e) => !existing.has(normTitle(e.title)));
+
   const selected = entries.filter((e) => picked[`${e.source}:${e.slug}`]);
 
 
