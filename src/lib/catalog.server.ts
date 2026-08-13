@@ -78,7 +78,7 @@ async function listPhenix(page: number, search: string) {
     pagination?: { currentPage?: number; totalPages?: number };
   };
   const list = body.mangas ?? [];
-  const genresBySlug = await pool(list, 8, (m) => phenixGenres(m.slug));
+  const genresBySlug = await pool(list, 4, (m) => phenixGenres(m.slug));
   const entries: CatalogEntry[] = list.map((m, i) => ({
     source: "phenix-scans" as const,
     title: m.title,
