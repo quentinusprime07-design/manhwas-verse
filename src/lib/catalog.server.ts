@@ -1,3 +1,5 @@
+import { resilientJson } from "./proxy-fetch.server";
+
 const PHENIX_API = "https://api.phenix-scans.co";
 const POSEIDON_BASE = "https://poseidon-scans.net";
 const UA =
