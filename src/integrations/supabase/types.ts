@@ -59,6 +59,13 @@ export type Database = {
             referencedRelation: "library"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "favorites_manga_id_fkey"
+            columns: ["manga_id"]
+            isOneToOne: false
+            referencedRelation: "library_list"
+            referencedColumns: ["id"]
+          },
         ]
       }
       library: {
@@ -166,6 +173,13 @@ export type Database = {
             referencedRelation: "library"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "reading_history_manga_id_fkey"
+            columns: ["manga_id"]
+            isOneToOne: false
+            referencedRelation: "library_list"
+            referencedColumns: ["id"]
+          },
         ]
       }
       reviews: {
@@ -205,6 +219,13 @@ export type Database = {
             columns: ["manga_id"]
             isOneToOne: false
             referencedRelation: "library"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_manga_id_fkey"
+            columns: ["manga_id"]
+            isOneToOne: false
+            referencedRelation: "library_list"
             referencedColumns: ["id"]
           },
         ]
@@ -304,6 +325,48 @@ export type Database = {
       }
     }
     Views: {
+      library_list: {
+        Row: {
+          chapter_count: number | null
+          col: number | null
+          cover: string | null
+          genre: string | null
+          id: string | null
+          is_completed: boolean | null
+          is_new: boolean | null
+          is_paused: boolean | null
+          stars: number | null
+          title: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          chapter_count?: never
+          col?: number | null
+          cover?: string | null
+          genre?: string | null
+          id?: string | null
+          is_completed?: boolean | null
+          is_new?: boolean | null
+          is_paused?: boolean | null
+          stars?: number | null
+          title?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          chapter_count?: never
+          col?: number | null
+          cover?: string | null
+          genre?: string | null
+          id?: string | null
+          is_completed?: boolean | null
+          is_new?: boolean | null
+          is_paused?: boolean | null
+          stars?: number | null
+          title?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       reviews_public: {
         Row: {
           comment: string | null
@@ -338,6 +401,13 @@ export type Database = {
             columns: ["manga_id"]
             isOneToOne: false
             referencedRelation: "library"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_manga_id_fkey"
+            columns: ["manga_id"]
+            isOneToOne: false
+            referencedRelation: "library_list"
             referencedColumns: ["id"]
           },
         ]
