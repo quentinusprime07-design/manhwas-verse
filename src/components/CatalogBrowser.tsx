@@ -215,23 +215,11 @@ export function CatalogBrowser() {
                 onClick={() => setPicked((p) => ({ ...p, [key]: !on }))}
                 className={`overflow-hidden rounded-lg border text-left transition ${on ? "border-[var(--mv-pink)] ring-2 ring-[var(--mv-pink)]" : "border-border"}`}
               >
-                <img
-                  src={e.cover}
-                  alt={e.title}
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="h-40 w-full bg-surface-2 object-cover"
-                  onError={(ev) => {
-                    ev.currentTarget.style.visibility = "hidden";
-                  }}
-                />
+                <CatalogCover src={e.cover} title={e.title} />
                 <span className="block truncate px-2 pt-1.5 text-xs">{e.title}</span>
-                {!!e.genres.length && (
-                  <span className="block truncate px-2 pb-1.5 text-[10px] text-muted-foreground">
-                    {e.genres.slice(0, 3).join(" · ")}
-                  </span>
-                )}
+                <span className="block truncate px-2 pb-1.5 text-[10px] text-muted-foreground">
+                  {(e.genres.length ? e.genres.slice(0, 3) : [filterGenre || genre]).join(" · ")}
+                </span>
               </button>
             );
           })}
