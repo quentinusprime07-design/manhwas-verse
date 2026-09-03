@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,13 +24,36 @@ const normTitle = (s: string) =>
     .trim();
 
 
+/** Couverture avec repli visuel si l'image est bloquée ou absente. */
+function CatalogCover({ src, title }: { src: string; title: string }) {
+  const [broken, setBroken] = useState(!src);
+  if (broken) {
+    return (
+      <div className="flex h-40 w-full items-center justify-center bg-surface-2 p-2 text-center text-[11px] font-bold text-muted-foreground">
+        {title}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={`Couverture de ${title}`}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      className="h-40 w-full bg-surface-2 object-cover"
+      onError={() => setBroken(true)}
+    />
+  );
+}
+
 /** Parcourt le catalogue d'une source et importe les titres cochés. */
 export function CatalogBrowser() {
   const qc = useQueryClient();
   const [source, setSource] = useState<Source>("phenix-scans");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [genre, setGenre] = useState<string>(genres[0]);
+  const [genre, setGenre] = useState<string>(genres[0] as string);
   const [filterGenre, setFilterGenre] = useState<string>("");
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [progress, setProgress] = useState<{ done: number; total: number; title: string } | null>(null);
@@ -50,6 +73,18 @@ export function CatalogBrowser() {
   const entries = (catalog.data?.entries ?? []).filter((e) => !existing.has(normTitle(e.title)));
 
   const selected = entries.filter((e) => picked[`${e.source}:${e.slug}`]);
+
+  // Le genre à l'import doit toujours exister dans la liste proposée
+  useEffect(() => {
+    if (importGenres.length && !importGenres.includes(genre)) {
+      setGenre(filterGenre && importGenres.includes(filterGenre) ? filterGenre : importGenres[0]!);
+    }
+  }, [importGenres, genre, filterGenre]);
+
+  // Suivre le filtre de genre choisi par l'utilisateur
+  useEffect(() => {
+    if (filterGenre) setGenre(filterGenre);
+  }, [filterGenre]);
 
 
   const runImport = useMutation({
@@ -151,7 +186,7 @@ export function CatalogBrowser() {
             className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground"
             title="Genre attribué aux titres importés (les sites ne fournissent pas de genre)"
           >
-            {genres.map((g) => (
+            {importGenres.map((g) => (
               <option key={g} value={g}>
                 {g}
               </option>
@@ -203,23 +238,11 @@ export function CatalogBrowser() {
                 onClick={() => setPicked((p) => ({ ...p, [key]: !on }))}
                 className={`overflow-hidden rounded-lg border text-left transition ${on ? "border-[var(--mv-pink)] ring-2 ring-[var(--mv-pink)]" : "border-border"}`}
               >
-                <img
-                  src={e.cover}
-                  alt={e.title}
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className="h-40 w-full bg-surface-2 object-cover"
-                  onError={(ev) => {
-                    ev.currentTarget.style.visibility = "hidden";
-                  }}
-                />
+                <CatalogCover src={e.cover} title={e.title} />
                 <span className="block truncate px-2 pt-1.5 text-xs">{e.title}</span>
-                {!!e.genres.length && (
-                  <span className="block truncate px-2 pb-1.5 text-[10px] text-muted-foreground">
-                    {e.genres.slice(0, 3).join(" · ")}
-                  </span>
-                )}
+                <span className="block truncate px-2 pb-1.5 text-[10px] text-muted-foreground">
+                  {(e.genres.length ? e.genres.slice(0, 3) : [filterGenre || genre]).join(" · ")}
+                </span>
               </button>
             );
           })}
