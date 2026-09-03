@@ -20,10 +20,13 @@ function MangaCardBase({
   manga,
   size = "md",
   priority = false,
+  noLink = false,
 }: {
   manga: Manga;
   size?: "sm" | "md" | "lg";
   priority?: boolean;
+  /** Désactive le lien interne quand la carte est déjà dans un lien parent. */
+  noLink?: boolean;
 }) {
   const { user } = useAuth();
   const { data: favs } = useFavorites();
