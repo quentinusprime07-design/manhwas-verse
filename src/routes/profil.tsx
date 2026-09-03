@@ -51,7 +51,7 @@ function Profil() {
   const favCount = favs?.size ?? 0;
   const completed = history.filter((h) => {
     const m = lib.find((x) => x.id === h.manga_id);
-    const total = m?.chapters?.length ?? 0;
+    const total = m?.chapter_count ?? 0;
     return total > 0 && h.chapter_index + 1 >= total;
   }).length;
 

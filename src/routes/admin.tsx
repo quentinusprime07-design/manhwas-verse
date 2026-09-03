@@ -310,10 +310,10 @@ function Admin() {
       is_new: m.is_new,
       is_completed: m.is_completed,
       is_paused: m.is_paused,
-      chapters: ((m.chapters ?? []) as Array<{ urls?: string[] }>).map((c) => ({
-        urls: c.urls ?? [],
-      })),
+      chapters: loaded.map((c) => ({ urls: c.urls ?? [] })),
     });
+  };
+
 
   const applyBulk = () => {
     if (!form) return;

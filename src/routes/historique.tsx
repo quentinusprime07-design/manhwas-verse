@@ -40,7 +40,7 @@ function Historique() {
       ) : (
         <div className="flex flex-col gap-2">
           {items.map(({ m, h }) => {
-            const total = m.chapters?.length ?? 0;
+            const total = m.chapter_count ?? 0;
             const pct = total > 0 ? Math.min(100, Math.round(((h.chapter_index + 1) / total) * 100)) : 0;
             return (
               <Link

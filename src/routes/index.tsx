@@ -48,7 +48,7 @@ function Home() {
   const news = lib.filter((m) => m.is_new).slice(0, 12);
   const top10 = [...lib].sort((a, b) => b.stars - a.stars).slice(0, 10);
   const latest = [...lib]
-    .filter((m) => (m.chapters?.length ?? 0) > 0)
+    .filter((m) => (m.chapter_count ?? 0) > 0)
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
     .slice(0, 15);
 
@@ -262,7 +262,7 @@ function Home() {
             overscan={cm.overscan}
             getKey={(m) => m.id}
             renderItem={(m) => {
-              const n = m.chapters?.length ?? 0;
+              const n = m.chapter_count ?? 0;
               return (
                 <Link
                   to="/manga/$slug/$chapter"
