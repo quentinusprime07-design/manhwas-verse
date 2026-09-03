@@ -24,6 +24,29 @@ const normTitle = (s: string) =>
     .trim();
 
 
+/** Couverture avec repli visuel si l'image est bloquée ou absente. */
+function CatalogCover({ src, title }: { src: string; title: string }) {
+  const [broken, setBroken] = useState(!src);
+  if (broken) {
+    return (
+      <div className="flex h-40 w-full items-center justify-center bg-surface-2 p-2 text-center text-[11px] font-bold text-muted-foreground">
+        {title}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={`Couverture de ${title}`}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      className="h-40 w-full bg-surface-2 object-cover"
+      onError={() => setBroken(true)}
+    />
+  );
+}
+
 /** Parcourt le catalogue d'une source et importe les titres cochés. */
 export function CatalogBrowser() {
   const qc = useQueryClient();
