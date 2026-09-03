@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, X } from "lucide-react";
-import { useLibrary, useSaveProgress, useHistory } from "@/hooks/use-library";
+import { useLibrary, useSaveProgress, useHistory, useMangaChapters } from "@/hooks/use-library";
 import { slugify } from "@/lib/mv";
 
 export const Route = createFileRoute("/manga/$slug/$chapter")({
@@ -25,7 +25,7 @@ function Reader() {
   const manga = lib.find((m) => slugify(m.title) === slug) ?? null;
   const save = useSaveProgress();
 
-  const chapters = (manga?.chapters as Array<{ urls?: string[] }>) ?? [];
+  const { data: chapters = [] } = useMangaChapters(manga?.id);
   const ch = chapters[idx];
   const urls = ch?.urls ?? [];
 

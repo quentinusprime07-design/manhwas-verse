@@ -13,20 +13,44 @@ export type Manga = {
   is_new: boolean;
   is_completed: boolean;
   is_paused: boolean;
-  chapters: Array<{ urls?: string[] }> | null;
+  chapters?: Array<{ urls?: string[] }> | null;
+  chapter_count: number;
   updated_at: string;
 };
 
+/**
+ * Liste allégée : la vue `library_list` renvoie le nombre de chapitres au lieu
+ * de leur contenu (plusieurs dizaines de Mo sinon).
+ */
 export function useLibrary() {
   return useQuery({
     queryKey: ["library"],
+    staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("library")
+        .from("library_list" as never)
         .select("*")
         .order("updated_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as unknown as Manga[];
+    },
+  });
+}
+
+/** Chapitres complets d'un seul titre (chargés à la demande). */
+export function useMangaChapters(id: string | undefined) {
+  return useQuery({
+    queryKey: ["library-chapters", id],
+    enabled: !!id,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("library")
+        .select("chapters")
+        .eq("id", id!)
+        .maybeSingle();
+      if (error) throw error;
+      return ((data?.chapters ?? []) as unknown as Array<{ urls?: string[] }>) ?? [];
     },
   });
 }

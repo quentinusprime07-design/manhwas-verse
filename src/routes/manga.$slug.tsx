@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
-import { useLibrary, useFavorites, useToggleFavorite } from "@/hooks/use-library";
+import { useLibrary, useFavorites, useToggleFavorite, useMangaChapters } from "@/hooks/use-library";
 import { slugify, cardColors } from "@/lib/mv";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -18,13 +18,15 @@ function MangaPage() {
   const { data: favs } = useFavorites();
   const toggle = useToggleFavorite();
   const manga = lib.find((m) => slugify(m.title) === slug) ?? null;
+  const { data: loadedChapters } = useMangaChapters(manga?.id);
 
   if (pathname !== `/manga/${slug}`) return <Outlet />;
 
   if (isLoading) return <div className="p-8 text-muted-foreground">Chargement…</div>;
   if (!manga) return <div className="p-8">Introuvable.</div>;
 
-  const chapters = (manga.chapters as Array<{ urls?: string[] }>) ?? [];
+  const chapters =
+    loadedChapters ?? (Array.from({ length: manga.chapter_count ?? 0 }, () => ({})) as Array<{ urls?: string[] }>);
   const isFav = favs?.has(manga.id) ?? false;
 
   return (

@@ -291,7 +291,15 @@ function Admin() {
     );
 
   const openNew = () => setForm(emptyForm());
-  const openEdit = (m: Manga) =>
+  const openEdit = async (m: Manga) => {
+    // Les chapitres ne sont plus dans la liste : on les charge à la demande
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data } = await supabase
+      .from("library")
+      .select("chapters")
+      .eq("id", m.id)
+      .maybeSingle();
+    const loaded = ((data?.chapters ?? []) as unknown as Array<{ urls?: string[] }>) ?? [];
     setForm({
       id: m.id,
       title: m.title,
@@ -302,10 +310,10 @@ function Admin() {
       is_new: m.is_new,
       is_completed: m.is_completed,
       is_paused: m.is_paused,
-      chapters: ((m.chapters ?? []) as Array<{ urls?: string[] }>).map((c) => ({
-        urls: c.urls ?? [],
-      })),
+      chapters: loaded.map((c) => ({ urls: c.urls ?? [] })),
     });
+  };
+
 
   const applyBulk = () => {
     if (!form) return;
