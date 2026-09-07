@@ -299,7 +299,7 @@ function Admin() {
       .select("chapters")
       .eq("id", m.id)
       .maybeSingle();
-    const loaded = ((data?.chapters ?? []) as unknown as Array<{ urls?: string[] }>) ?? [];
+    const loaded = (data?.chapters ?? []) as unknown as Array<{ urls?: string[] }>;
     setForm({
       id: m.id,
       title: m.title,

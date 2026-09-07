@@ -50,7 +50,7 @@ export function useMangaChapters(id: string | undefined) {
         .eq("id", id!)
         .maybeSingle();
       if (error) throw error;
-      return ((data?.chapters ?? []) as unknown as Array<{ urls?: string[] }>) ?? [];
+      return (data?.chapters ?? []) as unknown as Array<{ urls?: string[] }>;
     },
   });
 }
