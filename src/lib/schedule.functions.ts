@@ -16,10 +16,12 @@ export type UpdateRun = {
   total: number;
   succeeded: number;
   failed: number;
+  cursor: number;
   include_completed: boolean;
   started_at: string;
   finished_at: string | null;
 };
+
 
 export const getSchedule = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

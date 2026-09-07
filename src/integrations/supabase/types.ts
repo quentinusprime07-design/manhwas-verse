@@ -233,42 +233,51 @@ export type Database = {
       update_runs: {
         Row: {
           created_at: string
+          cursor: number
           details: Json
           failed: number
           finished_at: string | null
           id: string
           include_completed: boolean
+          notified: boolean
           started_at: string
           status: string
           succeeded: number
+          target_ids: Json
           total: number
           trigger: string
           updated_at: string
         }
         Insert: {
           created_at?: string
+          cursor?: number
           details?: Json
           failed?: number
           finished_at?: string | null
           id?: string
           include_completed?: boolean
+          notified?: boolean
           started_at?: string
           status?: string
           succeeded?: number
+          target_ids?: Json
           total?: number
           trigger?: string
           updated_at?: string
         }
         Update: {
           created_at?: string
+          cursor?: number
           details?: Json
           failed?: number
           finished_at?: string | null
           id?: string
           include_completed?: boolean
+          notified?: boolean
           started_at?: string
           status?: string
           succeeded?: number
+          target_ids?: Json
           total?: number
           trigger?: string
           updated_at?: string
