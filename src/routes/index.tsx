@@ -199,7 +199,7 @@ function Home() {
                 className="block"
               >
                 <div className="relative">
-                  <MangaCard manga={manga} size={cm.size} />
+                  <MangaCard manga={manga} size={cm.size} noLink />
                   <span className="pointer-events-none absolute bottom-9 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
                     Ch. {h.chapter_index + 1}
                   </span>
@@ -270,7 +270,7 @@ function Home() {
                   className="block"
                 >
                   <div className="relative">
-                    <MangaCard manga={m} size={cm.size} />
+                    <MangaCard manga={m} size={cm.size} noLink />
                     {n > 0 && (
                       <span className="pointer-events-none absolute bottom-9 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
                         Ch. {n}
