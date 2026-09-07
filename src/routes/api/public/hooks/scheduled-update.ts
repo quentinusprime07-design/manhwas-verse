@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { runCatalogUpdate } from "@/lib/bulk-runner.server";
+import { stepCatalogUpdate } from "@/lib/bulk-runner.server";
 
 /**
- * Called hourly by the scheduler. Runs the global chapter update only when the
- * admin-configured hour matches the current UTC hour and scheduling is enabled.
+ * Appelé régulièrement par le planificateur. Traite un lot de titres :
+ * démarre une exécution à l'heure planifiée, la reprend sinon, et notifie
+ * les administrateurs par e-mail à la fin.
  */
 export const Route = createFileRoute("/api/public/hooks/scheduled-update")({
   server: {
@@ -23,24 +24,14 @@ export const Route = createFileRoute("/api/public/hooks/scheduled-update")({
           return new Response("Unauthorized", { status: 401 });
         }
 
-        const { data: schedule } = await supabaseAdmin
-          .from("update_schedule")
-          .select("enabled, hour_utc, include_completed")
-          .eq("id", true)
-          .maybeSingle();
-
-
-        if (!schedule?.enabled) return Response.json({ skipped: "disabled" });
-        if (new Date().getUTCHours() !== schedule.hour_utc) {
-          return Response.json({ skipped: "not-scheduled-hour" });
+        try {
+          const result = await stepCatalogUpdate();
+          return Response.json({ ok: true, ...result });
+        } catch (e) {
+          return Response.json({ ok: false, error: (e as Error).message }, { status: 500 });
         }
-
-        const result = await runCatalogUpdate({
-          trigger: "scheduled",
-          includeCompleted: schedule.include_completed,
-        });
-        return Response.json({ ok: true, ...result });
       },
     },
   },
 });
+
