@@ -112,7 +112,7 @@ function MangaCardBase({
             </button>
           )}
         </div>
-      </Link>
+      </Wrapper>
       <div className="truncate text-xs font-bold">{manga.title}</div>
       <div className="text-[10px] text-muted-foreground">
         {manga.genre} · ⭐ {manga.stars}
