@@ -193,14 +193,27 @@ async function notifyAdmins(run: {
       ${failures ? `<h3>Échecs</h3><ul>${failures}</ul>` : "<p>Aucun échec 🎉</p>"}
     `;
 
-    const { sendEmail } = await import("@lovable.dev/email-js");
+    const apiKey = process.env["LOVABLE_API_KEY"];
+    const senderDomain = process.env["LOVABLE_EMAIL_SENDER_DOMAIN"];
+    if (!apiKey || !senderDomain) return; // e-mail pas encore configuré
+
+    const text = `Mise à jour terminée : ${run.succeeded}/${run.total} réussite(s), ${run.failed} échec(s).`;
+    const { sendLovableEmail } = await import("@lovable.dev/email-js");
     for (const to of emails) {
-      await sendEmail({
-        to,
-        subject: `Manhwas Verse — mise à jour terminée (${run.succeeded}/${run.total})`,
-        html,
-      });
+      await sendLovableEmail(
+        {
+          to,
+          from: { name: "Manhwas Verse", address: `notify@${senderDomain}` },
+          sender_domain: senderDomain,
+          subject: `Manhwas Verse — mise à jour terminée (${run.succeeded}/${run.total})`,
+          html,
+          text,
+          idempotency_key: `update-run-${run.id}-${to}`,
+        },
+        { apiKey },
+      );
     }
+
   } catch {
     /* la notification ne doit jamais faire échouer l'exécution */
   }
