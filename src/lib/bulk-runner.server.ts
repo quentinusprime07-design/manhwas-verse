@@ -2,6 +2,11 @@ import { detectImportSource, getChapterRange } from "./import-sources.server";
 
 export type RunDetail = { title: string; ok: boolean; chapters: number; error: string | null };
 
+/** Nombre de titres traités par invocation du cron (évite les timeouts du runtime). */
+const BATCH_SIZE = 10;
+/** Une exécution restée « en cours » plus longtemps est considérée interrompue. */
+const STALE_MINUTES = 45;
+
 async function runWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
   const results: R[] = new Array(items.length);
   let cursor = 0;
@@ -15,71 +20,194 @@ async function runWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Pr
   return results;
 }
 
+async function updateOne(row: { id: string; title: string }): Promise<RunDetail> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  try {
+    const detected = await detectImportSource(row.title, "auto");
+    if (!detected?.count) return { title: row.title, ok: false, chapters: 0, error: "Aucun scan trouvé" };
+    const all: Array<{ urls: string[] }> = [];
+    const STEP = 20;
+    for (let start = 1; start <= detected.count; start += STEP) {
+      const end = Math.min(start + STEP - 1, detected.count);
+      const { chapters } = await getChapterRange(detected.title, detected.source, start, end);
+      for (const c of chapters) if (c.urls.length) all.push({ urls: c.urls });
+    }
+    if (!all.length) return { title: row.title, ok: false, chapters: 0, error: "Aucune page trouvée" };
+    const { error: upErr } = await supabaseAdmin
+      .from("library")
+      .update({ chapters: all as unknown as never, updated_at: new Date().toISOString() })
+      .eq("id", row.id);
+    if (upErr) return { title: row.title, ok: false, chapters: 0, error: "Échec de l'enregistrement" };
+    return { title: row.title, ok: true, chapters: all.length, error: null };
+  } catch (e) {
+    return { title: row.title, ok: false, chapters: 0, error: (e as Error).message };
+  }
+}
+
 /**
- * Full-catalogue chapter refresh, executed server-side and journaled in
- * public.update_runs. Used by the scheduled cron endpoint.
+ * Avance la mise à jour globale d'un lot. Appelée régulièrement par le cron :
+ * - reprend une exécution en cours là où elle s'est arrêtée,
+ * - en démarre une nouvelle à l'heure planifiée,
+ * - clôture et notifie quand tout le catalogue est passé.
  */
-export async function runCatalogUpdate(opts: { trigger: string; includeCompleted: boolean }) {
+export async function stepCatalogUpdate(opts: { force?: boolean } = {}) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-  let query = supabaseAdmin
-    .from("library")
-    .select("id, title, is_completed")
-    .eq("is_paused", false);
-  if (!opts.includeCompleted) query = query.eq("is_completed", false);
-  const { data: rows, error } = await query;
-  if (error) throw new Error("Lecture du catalogue impossible");
-  const targets = rows ?? [];
-
-  const { data: run } = await supabaseAdmin
+  // Nettoyage des exécutions figées (worker interrompu, déploiement, etc.)
+  await supabaseAdmin
     .from("update_runs")
-    .insert({
-      trigger: opts.trigger,
-      status: "running",
-      total: targets.length,
-      include_completed: opts.includeCompleted,
-    })
-    .select("id")
-    .single();
+    .update({ status: "interrupted", finished_at: new Date().toISOString() })
+    .eq("status", "running")
+    .lt("updated_at", new Date(Date.now() - STALE_MINUTES * 60_000).toISOString());
 
-  const details = await runWithLimit(targets, 2, async (row): Promise<RunDetail> => {
-    try {
-      const detected = await detectImportSource(row.title, "auto");
-      if (!detected?.count) return { title: row.title, ok: false, chapters: 0, error: "Aucun scan trouvé" };
-      const all: Array<{ urls: string[] }> = [];
-      const STEP = 20;
-      for (let start = 1; start <= detected.count; start += STEP) {
-        const end = Math.min(start + STEP - 1, detected.count);
-        const { chapters } = await getChapterRange(detected.title, detected.source, start, end);
-        for (const c of chapters) if (c.urls.length) all.push({ urls: c.urls });
-      }
-      if (!all.length) return { title: row.title, ok: false, chapters: 0, error: "Aucune page trouvée" };
-      const { error: upErr } = await supabaseAdmin
-        .from("library")
-        .update({ chapters: all as unknown as never, updated_at: new Date().toISOString() })
-        .eq("id", row.id);
-      if (upErr) return { title: row.title, ok: false, chapters: 0, error: "Échec de l'enregistrement" };
-      return { title: row.title, ok: true, chapters: all.length, error: null };
-    } catch (e) {
-      return { title: row.title, ok: false, chapters: 0, error: (e as Error).message };
+  const { data: schedule } = await supabaseAdmin
+    .from("update_schedule")
+    .select("enabled, hour_utc, include_completed")
+    .eq("id", true)
+    .maybeSingle();
+
+  let { data: run } = await supabaseAdmin
+    .from("update_runs")
+    .select("*")
+    .eq("status", "running")
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!run) {
+    const isHour = new Date().getUTCHours() === (schedule?.hour_utc ?? 3);
+    if (!opts.force) {
+      if (!schedule?.enabled) return { skipped: "disabled" as const };
+      if (!isHour) return { skipped: "not-scheduled-hour" as const };
+      // Une seule exécution planifiée par jour
+      const { data: recent } = await supabaseAdmin
+        .from("update_runs")
+        .select("id")
+        .eq("trigger", "scheduled")
+        .gte("started_at", new Date(Date.now() - 20 * 3600_000).toISOString())
+        .limit(1);
+      if (recent?.length) return { skipped: "already-ran-today" as const };
     }
-  });
 
-  const succeeded = details.filter((d) => d.ok).length;
-  const failed = details.length - succeeded;
+    const includeCompleted = schedule?.include_completed ?? false;
+    let query = supabaseAdmin.from("library").select("id").eq("is_paused", false);
+    if (!includeCompleted) query = query.eq("is_completed", false);
+    const { data: rows, error } = await query;
+    if (error) throw new Error("Lecture du catalogue impossible");
+    const ids = (rows ?? []).map((r) => r.id);
+    if (!ids.length) return { skipped: "empty-catalog" as const };
 
-  if (run?.id) {
-    await supabaseAdmin
+    const { data: created, error: insErr } = await supabaseAdmin
       .from("update_runs")
-      .update({
-        status: "done",
-        succeeded,
-        failed,
-        details: details.filter((d) => !d.ok).slice(0, 50) as unknown as never,
-        finished_at: new Date().toISOString(),
+      .insert({
+        trigger: opts.force ? "manual" : "scheduled",
+        status: "running",
+        total: ids.length,
+        include_completed: includeCompleted,
+        target_ids: ids as unknown as never,
       })
-      .eq("id", run.id);
+      .select("*")
+      .single();
+    if (insErr || !created) throw new Error("Impossible de créer l'exécution");
+    run = created;
   }
 
-  return { total: targets.length, succeeded, failed };
+  const targetIds = ((run.target_ids as unknown as string[]) ?? []).filter(Boolean);
+  const start = run.cursor ?? 0;
+  const slice = targetIds.slice(start, start + BATCH_SIZE);
+
+  if (!slice.length) {
+    await finishRun(run.id);
+    return { finished: true as const, runId: run.id };
+  }
+
+  const { data: rows } = await supabaseAdmin.from("library").select("id, title").in("id", slice);
+  const details = await runWithLimit(rows ?? [], 2, updateOne);
+
+  const succeeded = (run.succeeded ?? 0) + details.filter((d) => d.ok).length;
+  const failed = (run.failed ?? 0) + details.filter((d) => !d.ok).length;
+  const previous = ((run.details as unknown as RunDetail[]) ?? []).filter(Boolean);
+  const nextDetails = [...previous, ...details.filter((d) => !d.ok)].slice(0, 100);
+  const cursor = start + slice.length;
+
+  await supabaseAdmin
+    .from("update_runs")
+    .update({
+      succeeded,
+      failed,
+      cursor,
+      details: nextDetails as unknown as never,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", run.id);
+
+  if (cursor >= targetIds.length) {
+    await finishRun(run.id);
+    return { finished: true as const, runId: run.id, succeeded, failed };
+  }
+
+  return { progressed: cursor, total: targetIds.length, runId: run.id };
+}
+
+async function finishRun(runId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: run } = await supabaseAdmin
+    .from("update_runs")
+    .update({ status: "done", finished_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq("id", runId)
+    .select("*")
+    .single();
+  if (run && !run.notified) {
+    await notifyAdmins(run);
+    await supabaseAdmin.from("update_runs").update({ notified: true }).eq("id", runId);
+  }
+}
+
+/** Envoie le récapitulatif aux administrateurs (silencieux si l'e-mail n'est pas configuré). */
+async function notifyAdmins(run: {
+  id: string;
+  total: number;
+  succeeded: number;
+  failed: number;
+  trigger: string;
+  details: unknown;
+}) {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: admins } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
+    const ids = (admins ?? []).map((a) => a.user_id);
+    if (!ids.length) return;
+    const { data: profiles } = await supabaseAdmin.from("profiles").select("email").in("id", ids);
+    const emails = (profiles ?? []).map((p) => p.email).filter((e): e is string => !!e);
+    if (!emails.length) return;
+
+    const failures = (((run.details as RunDetail[]) ?? []) || [])
+      .filter((d) => d && !d.ok)
+      .slice(0, 20)
+      .map((d) => `<li>${d.title} — ${d.error ?? "échec"}</li>`)
+      .join("");
+
+    const html = `
+      <h2>Mise à jour ${run.trigger === "scheduled" ? "automatique" : "manuelle"} terminée</h2>
+      <p><strong>${run.succeeded}</strong> réussite(s) sur <strong>${run.total}</strong> · ${run.failed} échec(s)</p>
+      ${failures ? `<h3>Échecs</h3><ul>${failures}</ul>` : "<p>Aucun échec 🎉</p>"}
+    `;
+
+    const { sendEmail } = await import("@lovable.dev/email-js");
+    for (const to of emails) {
+      await sendEmail({
+        to,
+        subject: `Manhwas Verse — mise à jour terminée (${run.succeeded}/${run.total})`,
+        html,
+      });
+    }
+  } catch {
+    /* la notification ne doit jamais faire échouer l'exécution */
+  }
+}
+
+/** Compatibilité : exécution complète en un seul appel (déclenchement manuel). */
+export async function runCatalogUpdate(opts: { trigger: string; includeCompleted: boolean }) {
+  void opts;
+  return stepCatalogUpdate({ force: true });
 }
