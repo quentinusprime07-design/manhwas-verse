@@ -41,20 +41,10 @@ function MangaCardBase({
   const showImg = isValidCover(manga.cover) && !broken;
 
   // Évite un lien imbriqué dans un lien (erreur d'hydratation)
-  const Wrapper = noLink
-    ? ({ children }: { children: React.ReactNode }) => (
-        <div className="relative block">{children}</div>
-      )
-    : ({ children }: { children: React.ReactNode }) => (
-        <Link to="/manga/$slug" params={{ slug: slugify(manga.title) }} className="relative block">
-          {children}
-        </Link>
-      );
-
-  return (
-    <div className={cn("group flex-shrink-0", dims)}>
-      <Wrapper>
+  const inner = (
+    <>
         <div className={cn("relative mb-2 w-full overflow-hidden rounded-lg shadow-card transition-transform group-hover:-translate-y-1", imgH)}>
+
           {showImg ? (
             <>
               {!loaded && (
@@ -112,7 +102,18 @@ function MangaCardBase({
             </button>
           )}
         </div>
-      </Wrapper>
+    </>
+  );
+
+  return (
+    <div className={cn("group flex-shrink-0", dims)}>
+      {noLink ? (
+        <div className="relative block">{inner}</div>
+      ) : (
+        <Link to="/manga/$slug" params={{ slug: slugify(manga.title) }} className="relative block">
+          {inner}
+        </Link>
+      )}
       <div className="truncate text-xs font-bold">{manga.title}</div>
       <div className="text-[10px] text-muted-foreground">
         {manga.genre} · ⭐ {manga.stars}
@@ -120,5 +121,6 @@ function MangaCardBase({
     </div>
   );
 }
+
 
 export const MangaCard = memo(MangaCardBase);

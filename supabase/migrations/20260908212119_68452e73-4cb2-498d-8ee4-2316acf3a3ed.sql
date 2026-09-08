@@ -1,0 +1,1 @@
+ALTER VIEW public.library_list SET (security_invoker = on);
