@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, ArrowLeft } from "lucide-react";
 import { MangaCard } from "@/components/MangaCard";
 import { HomeSkeleton } from "@/components/MangaCardSkeleton";
@@ -27,7 +27,7 @@ function Home() {
   const { q } = Route.useSearch();
 
   // Hero rotatif
-  const heroes = lib.slice(0, 5);
+  const heroes = useMemo(() => lib.slice(0, 5), [lib]);
   const [heroIdx, setHeroIdx] = useState(0);
   useEffect(() => {
     if (heroes.length < 2) return;
@@ -37,29 +37,36 @@ function Home() {
   const hero = heroes[heroIdx];
 
   // Continue
-  const histMangas = history
-    .map((h) => {
-      const m = lib.find((x) => x.id === h.manga_id);
-      return m ? { manga: m, h } : null;
-    })
-    .filter(Boolean) as { manga: Manga; h: { chapter_index: number; manga_id: string } }[];
+  const histMangas = useMemo(
+    () =>
+      history
+        .map((h) => {
+          const m = lib.find((x) => x.id === h.manga_id);
+          return m ? { manga: m, h } : null;
+        })
+        .filter(Boolean) as { manga: Manga; h: { chapter_index: number; manga_id: string } }[],
+    [history, lib],
+  );
 
   // News + Top 10 + derniers chapitres
-  const news = lib.filter((m) => m.is_new).slice(0, 12);
-  const top10 = [...lib].sort((a, b) => b.stars - a.stars).slice(0, 10);
-  const latest = [...lib]
-    .filter((m) => (m.chapter_count ?? 0) > 0)
-    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-    .slice(0, 15);
-
+  const news = useMemo(() => lib.filter((m) => m.is_new).slice(0, 12), [lib]);
+  const top10 = useMemo(() => [...lib].sort((a, b) => b.stars - a.stars).slice(0, 10), [lib]);
+  const latest = useMemo(
+    () =>
+      [...lib]
+        .filter((m) => (m.chapter_count ?? 0) > 0)
+        .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+        .slice(0, 15),
+    [lib],
+  );
 
   // Résultats de recherche
-  const results = q
-    ? lib.filter((m) => {
-        const nq = normalize(q);
-        return normalize(m.title).includes(nq) || normalize(m.genre).includes(nq);
-      })
-    : null;
+  const results = useMemo(() => {
+    if (!q) return null;
+    const nq = normalize(q);
+    return lib.filter((m) => normalize(m.title).includes(nq) || normalize(m.genre).includes(nq));
+  }, [q, lib]);
+
 
   if (isLoading) {
     return <HomeSkeleton />;
