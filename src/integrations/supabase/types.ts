@@ -70,6 +70,7 @@ export type Database = {
       }
       library: {
         Row: {
+          chapter_count: number
           chapters: Json
           col: number
           cover: string | null
@@ -84,6 +85,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          chapter_count?: number
           chapters?: Json
           col?: number
           cover?: string | null
@@ -98,6 +100,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          chapter_count?: number
           chapters?: Json
           col?: number
           cover?: string | null
@@ -349,7 +352,7 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
-          chapter_count?: never
+          chapter_count?: number | null
           col?: number | null
           cover?: string | null
           genre?: string | null
@@ -362,7 +365,7 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
-          chapter_count?: never
+          chapter_count?: number | null
           col?: number | null
           cover?: string | null
           genre?: string | null
