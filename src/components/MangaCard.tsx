@@ -41,20 +41,10 @@ function MangaCardBase({
   const showImg = isValidCover(manga.cover) && !broken;
 
   // Évite un lien imbriqué dans un lien (erreur d'hydratation)
-  const Wrapper = noLink
-    ? ({ children }: { children: React.ReactNode }) => (
-        <div className="relative block">{children}</div>
-      )
-    : ({ children }: { children: React.ReactNode }) => (
-        <Link to="/manga/$slug" params={{ slug: slugify(manga.title) }} className="relative block">
-          {children}
-        </Link>
-      );
-
-  return (
-    <div className={cn("group flex-shrink-0", dims)}>
-      <Wrapper>
+  const inner = (
+    <>
         <div className={cn("relative mb-2 w-full overflow-hidden rounded-lg shadow-card transition-transform group-hover:-translate-y-1", imgH)}>
+
           {showImg ? (
             <>
               {!loaded && (
