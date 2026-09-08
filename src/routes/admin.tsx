@@ -73,6 +73,7 @@ function Admin() {
   const [includeCompleted, setIncludeCompleted] = useState(false);
 
   // Planification
+  const [schedOpen, setSchedOpen] = useState(false);
   const schedule = useQuery({ queryKey: ["update-schedule"], queryFn: () => getSchedule() });
   const runs = useQuery({ queryKey: ["update-runs"], queryFn: () => listRuns() });
   const [sched, setSched] = useState<{ enabled: boolean; hour_utc: number; include_completed: boolean } | null>(null);
