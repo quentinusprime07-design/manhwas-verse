@@ -102,7 +102,18 @@ function MangaCardBase({
             </button>
           )}
         </div>
-      </Wrapper>
+    </>
+  );
+
+  return (
+    <div className={cn("group flex-shrink-0", dims)}>
+      {noLink ? (
+        <div className="relative block">{inner}</div>
+      ) : (
+        <Link to="/manga/$slug" params={{ slug: slugify(manga.title) }} className="relative block">
+          {inner}
+        </Link>
+      )}
       <div className="truncate text-xs font-bold">{manga.title}</div>
       <div className="text-[10px] text-muted-foreground">
         {manga.genre} · ⭐ {manga.stars}
@@ -110,5 +121,6 @@ function MangaCardBase({
     </div>
   );
 }
+
 
 export const MangaCard = memo(MangaCardBase);
