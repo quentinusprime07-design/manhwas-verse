@@ -214,6 +214,10 @@ function Admin() {
 
   // Planification
   const [schedOpen, setSchedOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [completedOpen, setCompletedOpen] = useState(false);
+  const [pausedOpen, setPausedOpen] = useState(false);
+  const [othersOpen, setOthersOpen] = useState(true);
   const schedule = useQuery({ queryKey: ["update-schedule"], queryFn: () => getSchedule() });
   const runs = useQuery({ queryKey: ["update-runs"], queryFn: () => listRuns() });
   const [sched, setSched] = useState<{ enabled: boolean; hour_utc: number; include_completed: boolean } | null>(null);
