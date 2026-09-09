@@ -415,6 +415,10 @@ function Admin() {
     return library.filter((m) => !q || m.title.toLowerCase().includes(q));
   }, [library, filter]);
 
+  const completed = useMemo(() => filtered.filter((m) => m.is_completed), [filtered]);
+  const paused = useMemo(() => filtered.filter((m) => !m.is_completed && m.is_paused), [filtered]);
+  const others = useMemo(() => filtered.filter((m) => !m.is_completed && !m.is_paused), [filtered]);
+
   if (loading) return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
   if (!user)
     return (
