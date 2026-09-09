@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2, X, Upload, DownloadCloud } from "lucide-react";
@@ -55,6 +55,146 @@ const emptyForm = (): FormState => ({
   chapters: [],
 });
 
+function SectionPanel({
+  title,
+  count,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="mb-3 rounded-lg border border-border bg-card">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-bold"
+      >
+        <span>
+          {title}{" "}
+          <span className="ml-1 text-xs font-normal text-muted-foreground">({count})</span>
+        </span>
+        <span className={`transition-transform ${open ? "rotate-90" : ""}`}>›</span>
+      </button>
+      {open && <div className="border-t border-border p-3">{children}</div>}
+    </div>
+  );
+}
+
+function MangaTable({
+  items,
+  emptyText,
+  onImport,
+  onEdit,
+  onDelete,
+  onToggleCompleted,
+  onTogglePaused,
+}: {
+  items: Manga[];
+  emptyText: string;
+  onImport: (m: Manga) => void;
+  onEdit: (m: Manga) => void;
+  onDelete: (m: Manga) => void;
+  onToggleCompleted: (m: Manga) => void;
+  onTogglePaused: (m: Manga) => void;
+}) {
+  if (!items.length) {
+    return <p className="p-4 text-center text-sm text-muted-foreground">{emptyText}</p>;
+  }
+  return (
+    <div className="overflow-hidden rounded-lg border border-border">
+      <table className="w-full text-sm">
+        <thead className="bg-muted/30 text-left">
+          <tr>
+            <th className="p-3 w-16">Cover</th>
+            <th className="p-3">Titre</th>
+            <th className="p-3 w-24" title="Ne sera pas mis à jour automatiquement">Terminé</th>
+            <th className="p-3 w-24" title="Exclu des mises à jour (reprise plus tard)">En pause</th>
+            <th className="p-3">Genre</th>
+            <th className="p-3">Chap.</th>
+            <th className="p-3">★</th>
+            <th className="p-3">New</th>
+            <th className="p-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((m) => (
+            <tr key={m.id} className="border-t border-border">
+              <td className="p-2">
+                {m.cover ? (
+                  <img
+                    src={m.cover}
+                    alt={`Couverture de ${m.title}`}
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    className="h-16 w-11 rounded object-cover bg-surface-2"
+                    onError={(e) => {
+                      e.currentTarget.style.visibility = "hidden";
+                    }}
+                  />
+                ) : (
+                  <div className="h-16 w-11 rounded bg-surface-2" />
+                )}
+              </td>
+              <td className="p-3 font-medium">{m.title}</td>
+              <td className="p-3">
+                <label className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-[var(--mv-pink)]"
+                    checked={m.is_completed}
+                    onChange={() => onToggleCompleted(m)}
+                    aria-label={`Marquer ${m.title} comme terminé`}
+                  />
+                </label>
+              </td>
+              <td className="p-3">
+                <label className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-[var(--mv-purple)]"
+                    checked={m.is_paused}
+                    onChange={() => onTogglePaused(m)}
+                    aria-label={`Mettre ${m.title} en pause`}
+                  />
+                </label>
+              </td>
+              <td className="p-3 text-muted-foreground">{m.genre}</td>
+              <td className="p-3">{m.chapters?.length ?? 0}</td>
+              <td className="p-3">{m.stars}</td>
+              <td className="p-3">{m.is_new ? "✓" : ""}</td>
+              <td className="p-3">
+                <div className="flex justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    title="Importer les chapitres"
+                    onClick={() => onImport(m)}
+                  >
+                    <DownloadCloud className="h-4 w-4 text-mv-pink" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => onEdit(m)}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => onDelete(m)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Admin() {
   const { isAdmin, loading, user } = useAuth();
   const { data: library = [] } = useLibrary();
@@ -74,6 +214,10 @@ function Admin() {
 
   // Planification
   const [schedOpen, setSchedOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [completedOpen, setCompletedOpen] = useState(false);
+  const [pausedOpen, setPausedOpen] = useState(false);
+  const [othersOpen, setOthersOpen] = useState(true);
   const schedule = useQuery({ queryKey: ["update-schedule"], queryFn: () => getSchedule() });
   const runs = useQuery({ queryKey: ["update-runs"], queryFn: () => listRuns() });
   const [sched, setSched] = useState<{ enabled: boolean; hour_utc: number; include_completed: boolean } | null>(null);
@@ -271,6 +415,10 @@ function Admin() {
     return library.filter((m) => !q || m.title.toLowerCase().includes(q));
   }, [library, filter]);
 
+  const completed = useMemo(() => filtered.filter((m) => m.is_completed), [filtered]);
+  const paused = useMemo(() => filtered.filter((m) => !m.is_completed && m.is_paused), [filtered]);
+  const others = useMemo(() => filtered.filter((m) => !m.is_completed && !m.is_paused), [filtered]);
+
   if (loading) return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
   if (!user)
     return (
@@ -459,7 +607,21 @@ function Admin() {
 
 
 
-      <CatalogBrowser />
+      <div className="mb-6 rounded-lg border border-border bg-card">
+        <button
+          type="button"
+          onClick={() => setCatalogOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-bold"
+        >
+          <span>🌐 Catalogue des sites</span>
+          <span className={`transition-transform ${catalogOpen ? "rotate-90" : ""}`}>›</span>
+        </button>
+        {catalogOpen && (
+          <div className="border-t border-border p-4">
+            <CatalogBrowser />
+          </div>
+        )}
+      </div>
 
       {bulkUpd && (
         <div className="mb-4 rounded-lg border border-border bg-card p-3">
@@ -486,106 +648,52 @@ function Admin() {
       />
 
 
-      <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/30 text-left">
-            <tr>
-              <th className="p-3 w-16">Cover</th>
-              <th className="p-3">Titre</th>
-              <th className="p-3 w-24" title="Ne sera pas mis à jour automatiquement">Terminé</th>
-              <th className="p-3 w-24" title="Exclu des mises à jour (reprise plus tard)">En pause</th>
-              <th className="p-3">Genre</th>
-              <th className="p-3">Chap.</th>
-              <th className="p-3">★</th>
-              <th className="p-3">New</th>
-              <th className="p-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((m) => (
-              <tr key={m.id} className="border-t border-border">
-                <td className="p-2">
-                  {m.cover ? (
-                    <img
-                      src={m.cover}
-                      alt={`Couverture de ${m.title}`}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                      className="h-16 w-11 rounded object-cover bg-surface-2"
-                      onError={(e) => {
-                        e.currentTarget.style.visibility = "hidden";
-                      }}
-                    />
-                  ) : (
-                    <div className="h-16 w-11 rounded bg-surface-2" />
-                  )}
-                </td>
-                <td className="p-3 font-medium">{m.title}</td>
-                <td className="p-3">
-                  <label className="inline-flex cursor-pointer items-center gap-2">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-[var(--mv-pink)]"
-                      checked={m.is_completed}
-                      onChange={() => toggleCompleted.mutate(m)}
-                      aria-label={`Marquer ${m.title} comme terminé`}
-                    />
-                  </label>
-                </td>
-                <td className="p-3">
-                  <label className="inline-flex cursor-pointer items-center gap-2">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-[var(--mv-purple)]"
-                      checked={m.is_paused}
-                      onChange={() => togglePaused.mutate(m)}
-                      aria-label={`Mettre ${m.title} en pause`}
-                    />
-                  </label>
-                </td>
-
-                <td className="p-3 text-muted-foreground">{m.genre}</td>
-                <td className="p-3">{m.chapters?.length ?? 0}</td>
-                <td className="p-3">{m.stars}</td>
-                <td className="p-3">{m.is_new ? "✓" : ""}</td>
-                <td className="p-3">
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      title="Importer les chapitres"
-                      onClick={() => setImp({ manga: m, title: m.title, source: "auto" })}
-                    >
-                      <DownloadCloud className="h-4 w-4 text-mv-pink" />
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => openEdit(m)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        if (confirm(`Supprimer "${m.title}" ?`)) del.mutate(m.id);
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {filtered.length === 0 && (
-              <tr>
-                <td colSpan={8} className="p-8 text-center text-muted-foreground">
-                  Aucun résultat
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      {[
+        {
+          key: "completed",
+          title: "✅ Terminé",
+          items: completed,
+          open: completedOpen,
+          setOpen: setCompletedOpen,
+          empty: "Aucun manhwa terminé.",
+        },
+        {
+          key: "paused",
+          title: "⏸️ En pause",
+          items: paused,
+          open: pausedOpen,
+          setOpen: setPausedOpen,
+          empty: "Aucun manhwa en pause.",
+        },
+        {
+          key: "others",
+          title: "📚 Les autres",
+          items: others,
+          open: othersOpen,
+          setOpen: setOthersOpen,
+          empty: "Aucun manhwa.",
+        },
+      ].map((s) => (
+        <SectionPanel
+          key={s.key}
+          title={s.title}
+          count={s.items.length}
+          open={s.open}
+          onToggle={() => s.setOpen((v) => !v)}
+        >
+          <MangaTable
+            items={s.items}
+            emptyText={s.empty}
+            onImport={(m) => setImp({ manga: m, title: m.title, source: "auto" })}
+            onEdit={openEdit}
+            onDelete={(m) => {
+              if (confirm(`Supprimer "${m.title}" ?`)) del.mutate(m.id);
+            }}
+            onToggleCompleted={(m) => toggleCompleted.mutate(m)}
+            onTogglePaused={(m) => togglePaused.mutate(m)}
+          />
+        </SectionPanel>
+      ))}
 
       {form && (
         <div
