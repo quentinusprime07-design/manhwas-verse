@@ -607,7 +607,21 @@ function Admin() {
 
 
 
-      <CatalogBrowser />
+      <div className="mb-6 rounded-lg border border-border bg-card">
+        <button
+          type="button"
+          onClick={() => setCatalogOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-bold"
+        >
+          <span>🌐 Catalogue des sites</span>
+          <span className={`transition-transform ${catalogOpen ? "rotate-90" : ""}`}>›</span>
+        </button>
+        {catalogOpen && (
+          <div className="border-t border-border p-4">
+            <CatalogBrowser />
+          </div>
+        )}
+      </div>
 
       {bulkUpd && (
         <div className="mb-4 rounded-lg border border-border bg-card p-3">
