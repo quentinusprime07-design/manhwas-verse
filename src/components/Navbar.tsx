@@ -1,9 +1,11 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
+import { cn } from "@/lib/utils";
 import {
   Search,
   Heart,
+  Home,
   BookOpen,
   User as UserIcon,
   LogOut,
@@ -12,9 +14,67 @@ import {
   X,
   Sun,
   Moon,
+  type LucideIcon,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { SearchDialog } from "@/components/SearchDialog";
+
+function NavLink({
+  to,
+  icon: Icon,
+  children,
+  exact = false,
+  onClick,
+  mobile = false,
+  accent,
+}: {
+  to: string;
+  icon?: LucideIcon;
+  children: React.ReactNode;
+  exact?: boolean;
+  onClick?: () => void;
+  mobile?: boolean;
+  accent?: boolean;
+}) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const active = exact ? pathname === to : pathname.startsWith(to);
+
+  if (mobile) {
+    return (
+      <Link
+        to={to}
+        onClick={onClick}
+        className={cn(
+          "flex items-center gap-3 rounded-lg border-l-2 px-3 py-2.5 text-sm font-medium transition-all",
+          active
+            ? "border-mv-pink bg-surface-2 text-foreground"
+            : "border-transparent text-muted-foreground hover:bg-surface-2/60 hover:text-foreground",
+          accent && !active && "text-mv-pink hover:text-mv-pink"
+        )}
+      >
+        {Icon && <Icon className={cn("h-4 w-4", active && "text-mv-pink")} />}
+        <span>{children}</span>
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      className={cn(
+        "hidden items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[1px] transition-all md:flex",
+        active
+          ? "bg-surface-2 text-foreground shadow-[inset_0_-2px_0_0_var(--mv-pink)]"
+          : "text-muted-foreground hover:bg-surface-2/60 hover:text-foreground",
+        accent && !active && "text-mv-pink hover:text-mv-pink"
+      )}
+    >
+      {Icon && <Icon className="h-3.5 w-3.5" />}
+      <span>{children}</span>
+    </Link>
+  );
+}
 
 export function Navbar() {
   const { user, isAdmin, signOut } = useAuth();
@@ -47,51 +107,19 @@ export function Navbar() {
     return () => document.removeEventListener("keydown", down);
   }, []);
 
-  const navLinks = (
-    <>
-      <Link
-        to="/"
-        onClick={close}
-        className="text-[11px] uppercase tracking-[1px] text-muted-foreground transition-colors hover:text-foreground"
-      >
-        Accueil
-      </Link>
-      {user && (
-        <>
-          <Link
-            to="/favoris"
-            onClick={close}
-            className="flex items-center gap-1 text-[11px] uppercase tracking-[1px] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Heart className="h-3 w-3" /> Favoris
-          </Link>
-          <Link
-            to="/historique"
-            onClick={close}
-            className="flex items-center gap-1 text-[11px] uppercase tracking-[1px] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <BookOpen className="h-3 w-3" /> Historique
-          </Link>
-          <Link
-            to="/profil"
-            onClick={close}
-            className="text-[11px] uppercase tracking-[1px] text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Profil
-          </Link>
-          {isAdmin && (
-            <Link
-              to="/admin"
-              onClick={close}
-              className="flex items-center gap-1 text-[11px] uppercase tracking-[1px] text-mv-pink hover:opacity-80"
-            >
-              <Shield className="h-3 w-3" /> Admin
-            </Link>
-          )}
-        </>
-      )}
-    </>
-  );
+  const items: { to: string; label: string; icon: LucideIcon; exact?: boolean; admin?: boolean }[] = [
+    { to: "/", label: "Accueil", icon: Home, exact: true },
+  ];
+  if (user) {
+    items.push(
+      { to: "/favoris", label: "Favoris", icon: Heart },
+      { to: "/historique", label: "Historique", icon: BookOpen },
+      { to: "/profil", label: "Profil", icon: UserIcon }
+    );
+  }
+  if (isAdmin) {
+    items.push({ to: "/admin", label: "Admin", icon: Shield, admin: true });
+  }
 
   const themeButton = (
     <button
@@ -154,8 +182,19 @@ export function Navbar() {
         </Link>
 
         {/* Desktop nav */}
-        <ul className="ml-3 hidden flex-1 list-none items-center gap-4 md:flex">
-          {navLinks}
+        <ul className="ml-3 hidden flex-1 list-none items-center gap-1 md:flex">
+          {items.map((item) => (
+            <li key={item.to}>
+              <NavLink
+                to={item.to}
+                icon={item.icon}
+                exact={item.exact}
+                accent={item.admin}
+              >
+                {item.label}
+              </NavLink>
+            </li>
+          ))}
         </ul>
 
         {desktopSearchTrigger}
@@ -168,26 +207,46 @@ export function Navbar() {
           {themeButton}
           <button
             onClick={() => setOpen((o) => !o)}
-            aria-label="Menu"
-            className="flex h-9 w-9 items-center justify-center rounded-md border border-accent/30 bg-surface-2"
+            aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
+            aria-expanded={open}
+            className={cn(
+              "flex h-9 w-9 items-center justify-center rounded-md border border-accent/30 bg-surface-2 transition",
+              open && "border-mv-pink text-mv-pink"
+            )}
           >
             {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
-
-
       {/* Mobile menu */}
       {open && (
         <>
           <div
-            className="fixed inset-0 top-14 z-40 bg-black/50 md:hidden"
+            className="fixed inset-0 top-14 z-40 bg-black/60 backdrop-blur-sm md:hidden"
             onClick={close}
+            aria-hidden="true"
           />
-          <div className="animate-in slide-in-from-top-2 fade-in relative z-50 flex flex-col gap-4 border-t border-accent/20 bg-[oklch(0.15_0.025_280)] px-4 py-4 duration-200 md:hidden">
-            <div className="flex flex-col gap-3">{navLinks}</div>
-            {authButton}
+          <div className="animate-in slide-in-from-top-2 fade-in relative z-50 flex flex-col gap-1 border-t border-accent/20 bg-[oklch(0.15_0.025_280)] px-4 py-4 duration-200 md:hidden">
+            <div className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[2px] text-muted-foreground">
+              Menu
+            </div>
+            {items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                icon={item.icon}
+                exact={item.exact}
+                accent={item.admin}
+                onClick={close}
+                mobile
+              >
+                {item.label}
+              </NavLink>
+            ))}
+            <div className="mt-3 border-t border-accent/20 pt-3">
+              {authButton}
+            </div>
           </div>
         </>
       )}
