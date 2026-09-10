@@ -38,6 +38,7 @@ function Reader() {
   const [direction, setDirection] = useState<Direction>(initial.direction);
   const [showSettings, setShowSettings] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [fsControls, setFsControls] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -78,6 +79,25 @@ function Reader() {
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
+
+  // En plein écran : le bouton de sortie disparaît quand la souris ne bouge pas
+  useEffect(() => {
+    if (!fullscreen) return;
+    setFsControls(true);
+    let t = window.setTimeout(() => setFsControls(false), 2500);
+    const wake = () => {
+      setFsControls(true);
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setFsControls(false), 2500);
+    };
+    window.addEventListener("mousemove", wake);
+    window.addEventListener("touchstart", wake);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("mousemove", wake);
+      window.removeEventListener("touchstart", wake);
+    };
+  }, [fullscreen]);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -179,6 +199,19 @@ function Reader() {
           : "min-h-screen bg-[oklch(0.08_0.02_280)]"
       }
     >
+      {/* Bouton flottant pour quitter le plein écran : tout en haut, disparaît au repos */}
+      {fullscreen && (
+        <button
+          onClick={toggleFullscreen}
+          aria-label="Quitter le plein écran"
+          className={`fixed left-1/2 top-3 z-[60] flex -translate-x-1/2 items-center gap-2 rounded-full border border-mv-purple/40 bg-background/90 px-4 py-2 text-xs font-bold shadow-card backdrop-blur transition-opacity duration-300 ${
+            fsControls ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        >
+          <Minimize className="h-4 w-4" /> Quitter le plein écran
+        </button>
+      )}
+
       <div className="sticky top-14 z-40 flex items-center gap-3 border-b border-mv-purple/15 bg-background/95 px-4 py-2 backdrop-blur">
         <Link to="/manga/$slug" params={{ slug }} className="text-xs text-muted-foreground hover:text-foreground">
           ← Retour

@@ -667,7 +667,7 @@ function Admin() {
         },
         {
           key: "others",
-          title: "📚 Les autres",
+          title: "⚪ Sans statut",
           items: others,
           open: othersOpen,
           setOpen: setOthersOpen,
