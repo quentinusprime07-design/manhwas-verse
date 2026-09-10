@@ -38,6 +38,7 @@ function Reader() {
   const [direction, setDirection] = useState<Direction>(initial.direction);
   const [showSettings, setShowSettings] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [fsControls, setFsControls] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
