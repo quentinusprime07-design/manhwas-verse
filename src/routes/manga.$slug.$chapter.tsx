@@ -80,6 +80,25 @@ function Reader() {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
+  // En plein écran : le bouton de sortie disparaît quand la souris ne bouge pas
+  useEffect(() => {
+    if (!fullscreen) return;
+    setFsControls(true);
+    let t = window.setTimeout(() => setFsControls(false), 2500);
+    const wake = () => {
+      setFsControls(true);
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setFsControls(false), 2500);
+    };
+    window.addEventListener("mousemove", wake);
+    window.addEventListener("touchstart", wake);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("mousemove", wake);
+      window.removeEventListener("touchstart", wake);
+    };
+  }, [fullscreen]);
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       containerRef.current?.requestFullscreen?.();
