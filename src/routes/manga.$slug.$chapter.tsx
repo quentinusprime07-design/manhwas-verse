@@ -39,6 +39,8 @@ function Reader() {
   const [showSettings, setShowSettings] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
+  const [fsControlsVisible, setFsControlsVisible] = useState(true);
+  const fsHideTimer = useRef<number | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
