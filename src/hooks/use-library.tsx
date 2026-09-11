@@ -16,6 +16,7 @@ export type Manga = {
   chapters?: Array<{ urls?: string[] }> | null;
   chapter_count: number;
   updated_at: string;
+  last_chapter_at?: string | null;
 };
 
 /**
@@ -138,6 +139,8 @@ export type Profile = {
   username: string | null;
   email: string | null;
   avatar_url: string | null;
+  is_premium: boolean;
+  premium_until: string | null;
 };
 
 export function useProfile() {
@@ -148,13 +151,23 @@ export function useProfile() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, username, email, avatar_url")
+        .select("id, username, email, avatar_url, is_premium, premium_until")
         .eq("id", user!.id)
         .maybeSingle();
       if (error) throw error;
       return data as Profile | null;
     },
   });
+}
+
+/** Le lecteur connecté a-t-il un accès premium actif ? (les admins l'ont aussi) */
+export function useIsPremium() {
+  const { isAdmin } = useAuth();
+  const { data: profile } = useProfile();
+  if (isAdmin) return true;
+  if (!profile?.is_premium) return false;
+  if (profile.premium_until && new Date(profile.premium_until).getTime() < Date.now()) return false;
+  return true;
 }
 
 export function useUpdateProfile() {
