@@ -80,6 +80,7 @@ export type Database = {
           is_completed: boolean
           is_new: boolean
           is_paused: boolean
+          last_chapter_at: string
           stars: number
           title: string
           updated_at: string
@@ -95,6 +96,7 @@ export type Database = {
           is_completed?: boolean
           is_new?: boolean
           is_paused?: boolean
+          last_chapter_at?: string
           stars?: number
           title: string
           updated_at?: string
@@ -110,6 +112,7 @@ export type Database = {
           is_completed?: boolean
           is_new?: boolean
           is_paused?: boolean
+          last_chapter_at?: string
           stars?: number
           title?: string
           updated_at?: string
@@ -122,6 +125,8 @@ export type Database = {
           created_at: string
           email: string | null
           id: string
+          is_premium: boolean
+          premium_until: string | null
           updated_at: string
           username: string | null
         }
@@ -130,6 +135,8 @@ export type Database = {
           created_at?: string
           email?: string | null
           id: string
+          is_premium?: boolean
+          premium_until?: string | null
           updated_at?: string
           username?: string | null
         }
@@ -138,6 +145,8 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          is_premium?: boolean
+          premium_until?: string | null
           updated_at?: string
           username?: string | null
         }
@@ -347,6 +356,7 @@ export type Database = {
           is_completed: boolean | null
           is_new: boolean | null
           is_paused: boolean | null
+          last_chapter_at: string | null
           stars: number | null
           title: string | null
           updated_at: string | null
@@ -360,6 +370,7 @@ export type Database = {
           is_completed?: boolean | null
           is_new?: boolean | null
           is_paused?: boolean | null
+          last_chapter_at?: string | null
           stars?: number | null
           title?: string | null
           updated_at?: string | null
@@ -373,6 +384,7 @@ export type Database = {
           is_completed?: boolean | null
           is_new?: boolean | null
           is_paused?: boolean | null
+          last_chapter_at?: string | null
           stars?: number | null
           title?: string | null
           updated_at?: string | null
