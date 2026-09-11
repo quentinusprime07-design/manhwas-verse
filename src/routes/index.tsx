@@ -56,7 +56,7 @@ function Home() {
       [...lib]
         .filter((m) => (m.chapter_count ?? 0) > 0)
         .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
-        .slice(0, 15),
+        .slice(0, 24),
     [lib],
   );
 
@@ -260,35 +260,35 @@ function Home() {
       )}
 
       {latest.length > 0 && (
-        <Row title="Derniers chapitres" accent="mv-purple">
-          <VirtualRow
-            items={latest}
-            itemWidth={cm.itemWidth}
-            rowHeight={cm.rowHeight}
-            gap={cm.gap}
-            overscan={cm.overscan}
-            getKey={(m) => m.id}
-            renderItem={(m) => {
-              const n = m.chapter_count ?? 0;
-              return (
-                <Link
-                  to="/manga/$slug/$chapter"
-                  params={{ slug: slugify(m.title), chapter: String(Math.max(n, 1)) }}
-                  className="block"
-                >
-                  <div className="relative">
-                    <MangaCard manga={m} size={cm.size} noLink />
-                    {n > 0 && (
-                      <span className="pointer-events-none absolute bottom-9 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
-                        Ch. {n}
-                      </span>
-                    )}
-                  </div>
-                </Link>
-              );
-            }}
-          />
-        </Row>
+        <Reveal>
+          <section className="row-cv px-5 py-4">
+            <h2 className="mb-4 flex items-center gap-2 text-sm font-black uppercase tracking-[2px]">
+              <span className="h-4 w-1 rounded bg-mv-purple" /> Derniers chapitres
+            </h2>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              {latest.map((m) => {
+                const n = m.chapter_count ?? 0;
+                return (
+                  <Link
+                    key={m.id}
+                    to="/manga/$slug/$chapter"
+                    params={{ slug: slugify(m.title), chapter: String(Math.max(n, 1)) }}
+                    className="block"
+                  >
+                    <div className="relative">
+                      <MangaCard manga={m} size={cm.size} noLink />
+                      {n > 0 && (
+                        <span className="pointer-events-none absolute bottom-9 left-2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                          Ch. {n}
+                        </span>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        </Reveal>
       )}
 
       <Footer />
