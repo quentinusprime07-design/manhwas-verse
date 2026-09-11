@@ -202,31 +202,41 @@ function Reader() {
     >
       {/* Ligne d'info en haut : disparaît au repos en plein écran */}
       <div
-        className={`flex items-center gap-3 border-b border-mv-purple/15 bg-background/95 px-4 py-2 backdrop-blur transition-transform duration-300 ${
+        className={cn(
+          "flex items-center gap-3 border-b border-mv-purple/15 bg-background/95 px-3 py-2 backdrop-blur transition-transform duration-300 sm:px-4",
           fullscreen
             ? `fixed left-0 right-0 top-0 z-50 ${fsControls ? "translate-y-0" : "-translate-y-full pointer-events-none"}`
             : "sticky top-14 z-40"
-        }`}
+        )}
       >
-        <Link to="/manga/$slug" params={{ slug }} className="text-xs text-muted-foreground hover:text-foreground">
-          ← Retour
+        <Link
+          to="/manga/$slug"
+          params={{ slug }}
+          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-accent/30 bg-surface-2 px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition hover:border-mv-pink hover:text-mv-pink sm:px-3"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" /> Retour
         </Link>
-        <span className="truncate text-sm font-bold">{manga.title}</span>
-        <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">
+        <span className="flex-1 truncate px-1 text-sm font-bold">{manga.title}</span>
+        <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-brand-gradient px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-primary-foreground shadow-glow sm:inline-flex">
           Ch. {idx + 1}/{chapters.length}
-          {ready && total > 0 ? ` · p.${currentPage + 1}/${total}` : ""}
+          {ready && total > 0 && (
+            <>
+              <span className="h-3 w-px bg-white/40" />
+              p.{currentPage + 1}/{total}
+            </>
+          )}
         </span>
         <button
           onClick={() => setShowSettings((s) => !s)}
           aria-label="Paramètres de lecture"
-          className="grid h-8 w-8 place-items-center rounded-md border border-mv-purple/30 bg-mv-purple/10 hover:bg-mv-purple/20"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-mv-purple/30 bg-mv-purple/10 hover:bg-mv-purple/20"
         >
           <Settings className="h-4 w-4" />
         </button>
         <button
           onClick={toggleFullscreen}
           aria-label="Plein écran"
-          className="grid h-8 w-8 place-items-center rounded-md border border-mv-purple/30 bg-mv-purple/10 hover:bg-mv-purple/20"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-mv-purple/30 bg-mv-purple/10 hover:bg-mv-purple/20"
         >
           {fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
         </button>
