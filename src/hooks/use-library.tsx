@@ -16,6 +16,7 @@ export type Manga = {
   chapters?: Array<{ urls?: string[] }> | null;
   chapter_count: number;
   updated_at: string;
+  last_chapter_at?: string | null;
 };
 
 /**
