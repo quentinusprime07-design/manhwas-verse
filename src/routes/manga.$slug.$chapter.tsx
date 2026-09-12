@@ -29,7 +29,19 @@ function Reader() {
 
   const { data: chapters = [] } = useMangaChapters(manga?.id);
   const ch = chapters[idx];
-  const urls = ch?.urls ?? [];
+
+  // Premium : le dernier chapitre est réservé 2 jours aux membres premium
+  const isPremium = useIsPremium();
+  const locked = isChapterLocked(manga, idx, isPremium);
+  const unlockAt = freeAt(manga);
+  const [, forceTick] = useState(0);
+  useEffect(() => {
+    if (!locked) return;
+    const t = window.setInterval(() => forceTick((v) => v + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [locked]);
+
+  const urls = locked ? [] : (ch?.urls ?? []);
 
   const [loadedCount, setLoadedCount] = useState(0);
   const [ready, setReady] = useState(false);
