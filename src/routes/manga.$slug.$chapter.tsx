@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, X } from "lucide-react";
-import { useLibrary, useSaveProgress, useHistory, useMangaChapters } from "@/hooks/use-library";
+import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, X, Crown, Lock } from "lucide-react";
+import { useLibrary, useSaveProgress, useHistory, useMangaChapters, useIsPremium } from "@/hooks/use-library";
 import { slugify } from "@/lib/mv";
 import { cn } from "@/lib/utils";
+import { countdownLabel, freeAt, isChapterLocked } from "@/lib/premium";
 
 export const Route = createFileRoute("/manga/$slug/$chapter")({
   component: Reader,
@@ -28,7 +29,19 @@ function Reader() {
 
   const { data: chapters = [] } = useMangaChapters(manga?.id);
   const ch = chapters[idx];
-  const urls = ch?.urls ?? [];
+
+  // Premium : le dernier chapitre est réservé 2 jours aux membres premium
+  const isPremium = useIsPremium();
+  const locked = isChapterLocked(manga, idx, isPremium);
+  const unlockAt = freeAt(manga);
+  const [, forceTick] = useState(0);
+  useEffect(() => {
+    if (!locked) return;
+    const t = window.setInterval(() => forceTick((v) => v + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [locked]);
+
+  const urls = locked ? [] : (ch?.urls ?? []);
 
   const [loadedCount, setLoadedCount] = useState(0);
   const [ready, setReady] = useState(false);
