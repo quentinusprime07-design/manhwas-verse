@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, X } from "lucide-react";
-import { useLibrary, useSaveProgress, useHistory, useMangaChapters } from "@/hooks/use-library";
+import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, X, Crown, Lock } from "lucide-react";
+import { useLibrary, useSaveProgress, useHistory, useMangaChapters, useIsPremium } from "@/hooks/use-library";
 import { slugify } from "@/lib/mv";
 import { cn } from "@/lib/utils";
+import { countdownLabel, freeAt, isChapterLocked } from "@/lib/premium";
 
 export const Route = createFileRoute("/manga/$slug/$chapter")({
   component: Reader,
