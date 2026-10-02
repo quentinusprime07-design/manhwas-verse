@@ -11,6 +11,7 @@ import { updateMangaBatch } from "@/lib/bulk-import.functions";
 import { getSchedule, saveSchedule, listRuns, recordRun } from "@/lib/schedule.functions";
 
 import { CatalogBrowser } from "@/components/CatalogBrowser";
+import { PremiumUsers } from "@/components/PremiumUsers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { genres, slugify } from "@/lib/mv";
@@ -622,6 +623,8 @@ function Admin() {
           </div>
         )}
       </div>
+
+      <PremiumUsers />
 
       {bulkUpd && (
         <div className="mb-4 rounded-lg border border-border bg-card p-3">

@@ -76,9 +76,9 @@ function Reader() {
 
   // Enregistrer chapitre dès l'ouverture
   useEffect(() => {
-    if (manga) save.mutate({ mangaId: manga.id, chapterIndex: idx, pageIndex: 0 });
+    if (manga && !locked) save.mutate({ mangaId: manga.id, chapterIndex: idx, pageIndex: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manga?.id, idx]);
+  }, [manga?.id, idx, locked]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -200,6 +200,35 @@ function Reader() {
   }, [idx, chapters]);
 
   if (!manga) return <div className="p-8 text-muted-foreground">Chargement…</div>;
+
+  if (locked) {
+    return (
+      <div className="flex min-h-[80vh] items-center justify-center px-5">
+        <div className="w-full max-w-md rounded-2xl border border-mv-gold/30 bg-surface p-8 text-center shadow-glow">
+          <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full bg-mv-gold/15 text-mv-gold">
+            <Lock className="h-8 w-8" />
+          </div>
+          <h1 className="text-xl font-black">Chapitre {idx + 1} — Premium</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Ce nouveau chapitre de <b>{manga.title}</b> est réservé aux membres premium.
+          </p>
+          <div className="mt-5 rounded-xl border border-border bg-surface-2 p-4">
+            <div className="text-[10px] uppercase tracking-[2px] text-muted-foreground">Gratuit dans</div>
+            <div className="mt-1 text-2xl font-black text-mv-gold">{countdownLabel(unlockAt)}</div>
+          </div>
+          <Link to="/profil" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-brand-gradient px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-glow">
+            <Crown className="h-4 w-4" /> Devenir premium
+          </Link>
+          <div className="mt-4 flex justify-center gap-3 text-xs">
+            {idx > 0 && (
+              <Link to="/manga/$slug/$chapter" params={{ slug, chapter: String(idx) }} className="text-mv-pink hover:underline">← Chapitre {idx}</Link>
+            )}
+            <Link to="/manga/$slug" params={{ slug }} className="text-muted-foreground hover:underline">Retour au manhwa</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const total = urls.length;
   const pct = total ? Math.round((loadedCount / total) * 100) : 0;

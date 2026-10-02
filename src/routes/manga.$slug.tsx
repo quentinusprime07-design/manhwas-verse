@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Heart } from "lucide-react";
-import { useLibrary, useFavorites, useToggleFavorite, useMangaChapters } from "@/hooks/use-library";
+import { Heart, Lock } from "lucide-react";
+import { isChapterLocked } from "@/lib/premium";
+import { useLibrary, useFavorites, useToggleFavorite, useMangaChapters, useIsPremium } from "@/hooks/use-library";
 import { slugify, cardColors } from "@/lib/mv";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ function MangaPage() {
   const toggle = useToggleFavorite();
   const manga = lib.find((m) => slugify(m.title) === slug) ?? null;
   const { data: loadedChapters } = useMangaChapters(manga?.id);
+  const isPremium = useIsPremium();
 
   if (pathname !== `/manga/${slug}`) return <Outlet />;
 
@@ -87,8 +89,12 @@ function MangaPage() {
               key={i}
               to="/manga/$slug/$chapter"
               params={{ slug, chapter: String(i + 1) }}
-              className="rounded-lg border border-border bg-surface-2 py-2 text-center text-xs font-bold hover:border-mv-pink"
+              className={cn(
+                "inline-flex items-center justify-center gap-1 rounded-lg border py-2 text-center text-xs font-bold hover:border-mv-pink",
+                isChapterLocked(manga, i, isPremium) ? "border-mv-gold/50 bg-mv-gold/10 text-mv-gold" : "border-border bg-surface-2",
+              )}
             >
+              {isChapterLocked(manga, i, isPremium) && <Lock className="h-3 w-3" />}
               {i + 1}
             </Link>
           ))}
