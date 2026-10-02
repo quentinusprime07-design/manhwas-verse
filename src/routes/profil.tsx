@@ -130,6 +130,14 @@ function Profil() {
           <span className="mt-2 inline-flex rounded-full border border-mv-purple/30 bg-mv-purple/10 px-2.5 py-0.5 text-[10px] uppercase tracking-[1px] text-mv-purple">
             {isAdmin ? "Admin" : "Lecteur"}
           </span>
+          {(isAdmin || profile?.is_premium) && (
+            <span className="ml-2 mt-2 inline-flex rounded-full border border-mv-gold/40 bg-mv-gold/10 px-2.5 py-0.5 text-[10px] uppercase tracking-[1px] text-mv-gold">
+              👑 Premium{profile?.premium_until ? ` jusqu'au ${new Date(profile.premium_until).toLocaleDateString("fr-FR")}` : ""}
+            </span>
+          )}
+          {!isAdmin && !profile?.is_premium && (
+            <p className="mt-2 text-xs text-muted-foreground">👑 Premium : lis les nouveaux chapitres 2 jours avant tout le monde. Contacte l'admin pour l'activer.</p>
+          )}
         </div>
       </div>
 
