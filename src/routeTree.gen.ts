@@ -9,35 +9,20 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminRouteImport } from './routes/admin'
-import { Route as FavorisRouteImport } from './routes/favoris'
-import { Route as HistoriqueRouteImport } from './routes/historique'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProfilRouteImport } from './routes/profil'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as HistoriqueRouteImport } from './routes/historique'
+import { Route as FavorisRouteImport } from './routes/favoris'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as MangaSlugRouteImport } from './routes/manga.$slug'
 import { Route as MangaSlugChapterRouteImport } from './routes/manga.$slug.$chapter'
-import { Route as ApiPublicHooksScheduledUpdateRouteImport } from './routes/api/public/hooks/scheduled-update'
 import { Route as ApiPublicHooksSourceSmokeTestRouteImport } from './routes/api/public/hooks/source-smoke-test'
+import { Route as ApiPublicHooksScheduledUpdateRouteImport } from './routes/api/public/hooks/scheduled-update'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FavorisRoute = FavorisRouteImport.update({
-  id: '/favoris',
-  path: '/favoris',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HistoriqueRoute = HistoriqueRouteImport.update({
-  id: '/historique',
-  path: '/historique',
+const ProfilRoute = ProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -45,9 +30,24 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ProfilRoute = ProfilRouteImport.update({
-  id: '/profil',
-  path: '/profil',
+const HistoriqueRoute = HistoriqueRouteImport.update({
+  id: '/historique',
+  path: '/historique',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FavorisRoute = FavorisRouteImport.update({
+  id: '/favoris',
+  path: '/favoris',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MangaSlugRoute = MangaSlugRouteImport.update({
@@ -60,16 +60,16 @@ const MangaSlugChapterRoute = MangaSlugChapterRouteImport.update({
   path: '/$chapter',
   getParentRoute: () => MangaSlugRoute,
 } as any)
-const ApiPublicHooksScheduledUpdateRoute =
-  ApiPublicHooksScheduledUpdateRouteImport.update({
-    id: '/api/public/hooks/scheduled-update',
-    path: '/api/public/hooks/scheduled-update',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicHooksSourceSmokeTestRoute =
   ApiPublicHooksSourceSmokeTestRouteImport.update({
     id: '/api/public/hooks/source-smoke-test',
     path: '/api/public/hooks/source-smoke-test',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksScheduledUpdateRoute =
+  ApiPublicHooksScheduledUpdateRouteImport.update({
+    id: '/api/public/hooks/scheduled-update',
+    path: '/api/public/hooks/scheduled-update',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -163,32 +163,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/favoris': {
-      id: '/favoris'
-      path: '/favoris'
-      fullPath: '/favoris'
-      preLoaderRoute: typeof FavorisRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/historique': {
-      id: '/historique'
-      path: '/historique'
-      fullPath: '/historique'
-      preLoaderRoute: typeof HistoriqueRouteImport
+    '/profil': {
+      id: '/profil'
+      path: '/profil'
+      fullPath: '/profil'
+      preLoaderRoute: typeof ProfilRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -198,11 +177,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/profil': {
-      id: '/profil'
-      path: '/profil'
-      fullPath: '/profil'
-      preLoaderRoute: typeof ProfilRouteImport
+    '/historique': {
+      id: '/historique'
+      path: '/historique'
+      fullPath: '/historique'
+      preLoaderRoute: typeof HistoriqueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/favoris': {
+      id: '/favoris'
+      path: '/favoris'
+      fullPath: '/favoris'
+      preLoaderRoute: typeof FavorisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manga/$slug': {
@@ -219,18 +219,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MangaSlugChapterRouteImport
       parentRoute: typeof MangaSlugRoute
     }
-    '/api/public/hooks/scheduled-update': {
-      id: '/api/public/hooks/scheduled-update'
-      path: '/api/public/hooks/scheduled-update'
-      fullPath: '/api/public/hooks/scheduled-update'
-      preLoaderRoute: typeof ApiPublicHooksScheduledUpdateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/hooks/source-smoke-test': {
       id: '/api/public/hooks/source-smoke-test'
       path: '/api/public/hooks/source-smoke-test'
       fullPath: '/api/public/hooks/source-smoke-test'
       preLoaderRoute: typeof ApiPublicHooksSourceSmokeTestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/scheduled-update': {
+      id: '/api/public/hooks/scheduled-update'
+      path: '/api/public/hooks/scheduled-update'
+      fullPath: '/api/public/hooks/scheduled-update'
+      preLoaderRoute: typeof ApiPublicHooksScheduledUpdateRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
