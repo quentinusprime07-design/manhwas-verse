@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { coverUrl } from "@/lib/cover";
 
 function isValidCover(url: string | null): url is string {
-  return !!url && /^(https?:|data:image\/)/.test(url) && !url.includes("share.google");
+  return !!url && /^(https?:|data:image\/|\/api\/public\/cover\/)/.test(url) && !url.includes("share.google");
 }
 
 const BOX: Record<"sm" | "md" | "lg", { w: number; h: number }> = {
