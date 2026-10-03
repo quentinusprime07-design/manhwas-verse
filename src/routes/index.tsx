@@ -56,7 +56,7 @@ function Home() {
     () =>
       [...lib]
         .filter((m) => (m.chapter_count ?? 0) > 0)
-        .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+        .sort((a, b) => new Date(b.last_chapter_at ?? b.updated_at).getTime() - new Date(a.last_chapter_at ?? a.updated_at).getTime())
         .slice(0, 24),
     [lib],
   );

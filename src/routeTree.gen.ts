@@ -19,6 +19,7 @@ import { Route as MangaSlugRouteImport } from './routes/manga.$slug'
 import { Route as MangaSlugChapterRouteImport } from './routes/manga.$slug.$chapter'
 import { Route as ApiPublicHooksSourceSmokeTestRouteImport } from './routes/api/public/hooks/source-smoke-test'
 import { Route as ApiPublicHooksScheduledUpdateRouteImport } from './routes/api/public/hooks/scheduled-update'
+import { Route as ApiPublicCoverFileRouteImport } from './routes/api/public/cover/$file'
 
 const ProfilRoute = ProfilRouteImport.update({
   id: '/profil',
@@ -72,6 +73,11 @@ const ApiPublicHooksScheduledUpdateRoute =
     path: '/api/public/hooks/scheduled-update',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCoverFileRoute = ApiPublicCoverFileRouteImport.update({
+  id: '/api/public/cover/$file',
+  path: '/api/public/cover/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
+  '/api/public/cover/$file': typeof ApiPublicCoverFileRoute
   '/api/public/hooks/scheduled-update': typeof ApiPublicHooksScheduledUpdateRoute
   '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
 }
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
+  '/api/public/cover/$file': typeof ApiPublicCoverFileRoute
   '/api/public/hooks/scheduled-update': typeof ApiPublicHooksScheduledUpdateRoute
   '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
 }
@@ -107,6 +115,7 @@ export interface FileRoutesById {
   '/profil': typeof ProfilRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
+  '/api/public/cover/$file': typeof ApiPublicCoverFileRoute
   '/api/public/hooks/scheduled-update': typeof ApiPublicHooksScheduledUpdateRoute
   '/api/public/hooks/source-smoke-test': typeof ApiPublicHooksSourceSmokeTestRoute
 }
@@ -121,6 +130,7 @@ export interface FileRouteTypes {
     | '/profil'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
+    | '/api/public/cover/$file'
     | '/api/public/hooks/scheduled-update'
     | '/api/public/hooks/source-smoke-test'
   fileRoutesByTo: FileRoutesByTo
@@ -133,6 +143,7 @@ export interface FileRouteTypes {
     | '/profil'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
+    | '/api/public/cover/$file'
     | '/api/public/hooks/scheduled-update'
     | '/api/public/hooks/source-smoke-test'
   id:
@@ -145,6 +156,7 @@ export interface FileRouteTypes {
     | '/profil'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
+    | '/api/public/cover/$file'
     | '/api/public/hooks/scheduled-update'
     | '/api/public/hooks/source-smoke-test'
   fileRoutesById: FileRoutesById
@@ -157,6 +169,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ProfilRoute: typeof ProfilRoute
   MangaSlugRoute: typeof MangaSlugRouteWithChildren
+  ApiPublicCoverFileRoute: typeof ApiPublicCoverFileRoute
   ApiPublicHooksScheduledUpdateRoute: typeof ApiPublicHooksScheduledUpdateRoute
   ApiPublicHooksSourceSmokeTestRoute: typeof ApiPublicHooksSourceSmokeTestRoute
 }
@@ -233,6 +246,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksScheduledUpdateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cover/$file': {
+      id: '/api/public/cover/$file'
+      path: '/api/public/cover/$file'
+      fullPath: '/api/public/cover/$file'
+      preLoaderRoute: typeof ApiPublicCoverFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -256,6 +276,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ProfilRoute: ProfilRoute,
   MangaSlugRoute: MangaSlugRouteWithChildren,
+  ApiPublicCoverFileRoute: ApiPublicCoverFileRoute,
   ApiPublicHooksScheduledUpdateRoute: ApiPublicHooksScheduledUpdateRoute,
   ApiPublicHooksSourceSmokeTestRoute: ApiPublicHooksSourceSmokeTestRoute,
 }
