@@ -5,6 +5,7 @@ import { cardColors, slugify } from "@/lib/mv";
 import { useAuth } from "@/hooks/use-auth";
 import { useFavorites, useToggleFavorite, type Manga } from "@/hooks/use-library";
 import { cn } from "@/lib/utils";
+import { coverUrl } from "@/lib/cover";
 
 function isValidCover(url: string | null): url is string {
   return !!url && /^(https?:|data:image\/)/.test(url) && !url.includes("share.google");
@@ -33,6 +34,7 @@ function MangaCardBase({
   const toggle = useToggleFavorite();
   const isFav = favs?.has(manga.id) ?? false;
   const [broken, setBroken] = useState(false);
+  const [direct, setDirect] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   const dims = size === "lg" ? "w-[180px]" : size === "sm" ? "w-[120px]" : "w-[140px]";
@@ -54,20 +56,19 @@ function MangaCardBase({
                 />
               )}
               <img
-                src={manga.cover!}
+                src={direct ? manga.cover! : coverUrl(manga.cover, box.w)!}
                 alt={`Couverture de ${manga.title}`}
                 loading={priority ? "eager" : "lazy"}
-                fetchPriority={priority ? "high" : "low"}
+                fetchPriority={priority ? "high" : "auto"}
                 decoding="async"
                 referrerPolicy="no-referrer"
                 sizes={`${box.w}px`}
                 onLoad={() => setLoaded(true)}
-                onError={() => setBroken(true)}
+                onError={() => (direct ? setBroken(true) : setDirect(true))}
                 className={cn(
                   "h-full w-full object-cover transition-opacity duration-300",
                   loaded ? "opacity-100" : "opacity-0",
                 )}
-                style={{ contentVisibility: "auto" }}
                 width={box.w}
                 height={box.h}
               />
