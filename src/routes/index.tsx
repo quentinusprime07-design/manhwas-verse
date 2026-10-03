@@ -9,6 +9,7 @@ import { useCardMetrics } from "@/hooks/use-card-metrics";
 import { Footer } from "@/components/Footer";
 import { useLibrary, useHistory, type Manga } from "@/hooks/use-library";
 import { slugify } from "@/lib/mv";
+import { coverUrl } from "@/lib/cover";
 
 export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): { q?: string } => ({
@@ -125,7 +126,7 @@ function Home() {
         <section className="relative flex h-[300px] items-center overflow-hidden bg-hero-gradient px-4 sm:h-[400px] sm:px-6">
           {hero.cover && (
             <img
-              src={hero.cover}
+              src={coverUrl(hero.cover, 640)!}
               alt=""
               aria-hidden
               decoding="async"
@@ -143,7 +144,7 @@ function Home() {
             >
               {hero.cover ? (
                 <img
-                  src={hero.cover}
+                  src={coverUrl(hero.cover, 210)!}
                   alt={hero.title}
                   decoding="async"
                   referrerPolicy="no-referrer"

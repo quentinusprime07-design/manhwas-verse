@@ -67,3 +67,42 @@ export const setUserPremium = createServerFn({ method: "POST" })
     if (error) throw new Error("Échec de la mise à jour");
     return { ok: true };
   });
+
+export type PremiumStats = {
+  totalMembers: number;
+  premiumCount: number;
+  unlimitedCount: number;
+  expiringSoon: number;
+  active: PremiumUser[];
+};
+
+/** Tableau de bord premium (admin seulement). */
+export const premiumStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<PremiumStats> => {
+    const supabaseAdmin = await assertAdmin(context.userId);
+    const [{ count: total }, { data: rows, error }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
+      supabaseAdmin
+        .from("profiles")
+        .select("id, email, username, is_premium, premium_until")
+        .eq("is_premium", true),
+    ]);
+    if (error) throw new Error("Lecture des statistiques impossible");
+    const now = Date.now();
+    const active = ((rows ?? []) as PremiumUser[])
+      .filter((u) => !u.premium_until || new Date(u.premium_until).getTime() > now)
+      .sort((a, b) =>
+        (a.premium_until ? new Date(a.premium_until).getTime() : Infinity) -
+        (b.premium_until ? new Date(b.premium_until).getTime() : Infinity),
+      );
+    return {
+      totalMembers: total ?? 0,
+      premiumCount: active.length,
+      unlimitedCount: active.filter((u) => !u.premium_until).length,
+      expiringSoon: active.filter(
+        (u) => u.premium_until && new Date(u.premium_until).getTime() - now < 7 * 86_400_000,
+      ).length,
+      active,
+    };
+  });
