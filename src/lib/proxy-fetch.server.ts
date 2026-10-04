@@ -46,3 +46,58 @@ export async function resilientJson<T>(
   }
   return firecrawlJson<T>(url);
 }
+
+const BROWSER_HEADERS: Record<string, string> = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
+};
+
+function looksBlocked(html: string) {
+  return html.length < 500 || /cf-chl|Just a moment|Attention Required/i.test(html);
+}
+
+/**
+ * HTML d'une page protégée, en cascade :
+ * 1) fetch direct, 2) lecteur public r.jina.ai (gratuit), 3) proxy AllOrigins, 4) Firecrawl.
+ */
+export async function resilientHtml(url: string): Promise<string> {
+  const attempts: Array<() => Promise<string>> = [
+    async () => {
+      const r = await fetch(url, { headers: BROWSER_HEADERS });
+      return r.ok ? r.text() : "";
+    },
+    async () => {
+      const r = await fetch(`https://r.jina.ai/${url}`, {
+        headers: { "X-Return-Format": "html", Accept: "text/html" },
+      });
+      return r.ok ? r.text() : "";
+    },
+    async () => {
+      const r = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
+      return r.ok ? r.text() : "";
+    },
+    async () => {
+      const key = process.env["FIRECRAWL_API_KEY"];
+      if (!key) return "";
+      const r = await fetch("https://api.firecrawl.dev/v2/scrape", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ url, formats: ["html"] }),
+      });
+      if (!r.ok) return "";
+      const b = (await r.json()) as { data?: { html?: string }; html?: string };
+      return b.data?.html ?? b.html ?? "";
+    },
+  ];
+  for (const attempt of attempts) {
+    try {
+      const html = await attempt();
+      if (html && !looksBlocked(html)) return html;
+    } catch {
+      /* essai suivant */
+    }
+  }
+  return "";
+}
