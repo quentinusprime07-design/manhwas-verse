@@ -11,6 +11,7 @@ import {
 const batchSchema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(4),
   concurrency: z.number().int().min(1).max(3).default(2),
+  source: z.enum(["auto", "poseidon-scans"]).default("auto"),
 });
 
 export type BulkUpdateResult = {
@@ -66,7 +67,7 @@ export const updateMangaBatch = createServerFn({ method: "POST" })
         error: null,
       };
       try {
-        const detected = await detectImportSource(row.title, "auto");
+        const detected = await detectImportSource(row.title, data.source);
         if (!detected?.count) return { ...base, error: "Aucun scan trouvé" };
 
         const all: Array<{ urls: string[] }> = [];
@@ -97,4 +98,27 @@ export const updateMangaBatch = createServerFn({ method: "POST" })
     });
 
     return { results };
+  });
+
+/** Liste les manhwas dont les chapitres viennent actuellement de Phenix Scans. */
+export const listPhenixManga = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ items: Array<{ id: string; title: string }> }> => {
+    await assertImportAdmin(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const items: Array<{ id: string; title: string }> = [];
+    const PAGE = 40;
+    for (let from = 0; from < 5000; from += PAGE) {
+      const { data: rows, error } = await supabaseAdmin
+        .from("library")
+        .select("id, title, chapters")
+        .order("id")
+        .range(from, from + PAGE - 1);
+      if (error) throw new Error("Lecture du catalogue impossible");
+      for (const r of rows ?? []) {
+        if (/phenix-scans/i.test(JSON.stringify(r.chapters ?? ""))) items.push({ id: r.id, title: r.title });
+      }
+      if (!rows || rows.length < PAGE) break;
+    }
+    return { items };
   });
