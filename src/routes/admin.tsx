@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLibrary, type Manga } from "@/hooks/use-library";
 import { upsertManga, deleteManga, setMangaCompleted, setMangaPaused } from "@/lib/admin.functions";
 import { detectChapterCount, probeChapterRange } from "@/lib/import.functions";
-import { updateMangaBatch } from "@/lib/bulk-import.functions";
+import { listPhenixManga, updateMangaBatch } from "@/lib/bulk-import.functions";
 import { getSchedule, saveSchedule, listRuns, recordRun } from "@/lib/schedule.functions";
 
 import { CatalogBrowser } from "@/components/CatalogBrowser";
@@ -299,6 +299,39 @@ function Admin() {
 
   // Relance l'import auto pour tout le catalogue, par lots traités côté serveur
   // avec une concurrence limitée (évite les timeouts).
+  const runMigratePoseidon = async () => {
+    if (bulkUpd) return;
+    setBulkUpd({ index: 0, total: 1, title: "Recherche des manhwas Phenix…" });
+    let targets: Array<{ id: string; title: string }> = [];
+    try {
+      targets = (await listPhenixManga()).items;
+    } catch (e) {
+      setBulkUpd(null);
+      return toast.error((e as Error).message);
+    }
+    setBulkUpd(null);
+    if (!targets.length) return toast.info("Aucun manhwa ne vient de Phenix Scans");
+    if (!confirm(`Passer ${targets.length} manhwa(s) de Phenix Scans à Poseidon Scans ? Ceux introuvables sur Poseidon restent inchangés.`)) return;
+    let ok = 0;
+    const failed: string[] = [];
+    for (let i = 0; i < targets.length; i += 2) {
+      const slice = targets.slice(i, i + 2);
+      setBulkUpd({ index: i, total: targets.length, title: slice.map((m) => m.title).join(", ") });
+      try {
+        const { results } = await updateMangaBatch({
+          data: { ids: slice.map((m) => m.id), concurrency: 2, source: "poseidon-scans" },
+        });
+        for (const r of results) r.ok ? ok++ : failed.push(r.title);
+      } catch {
+        for (const m of slice) failed.push(m.title);
+      }
+    }
+    setBulkUpd(null);
+    qc.invalidateQueries({ queryKey: ["library"] });
+    if (failed.length) toast.warning(`${ok} passé(s) sur Poseidon · ${failed.length} introuvable(s) : ${failed.slice(0, 5).join(", ")}`);
+    else toast.success(`${ok} manhwa(s) passé(s) sur Poseidon Scans`);
+  };
+
   const runUpdateAll = async () => {
     if (!library.length || bulkUpd) return;
     const targets = (includeCompleted ? library : library.filter((m) => !m.is_completed)).filter(
@@ -524,6 +557,10 @@ function Admin() {
           <Button variant="outline" onClick={runUpdateAll} disabled={!!bulkUpd} className="gap-1">
             <DownloadCloud className="h-4 w-4" />
             {bulkUpd ? "Mise à jour…" : "Tout mettre à jour"}
+          </Button>
+          <Button variant="outline" onClick={runMigratePoseidon} disabled={!!bulkUpd} className="gap-1">
+            <DownloadCloud className="h-4 w-4" />
+            Phenix → Poseidon
           </Button>
           <Button onClick={openNew} className="gap-1">
             <Plus className="h-4 w-4" /> Nouveau manhwa
