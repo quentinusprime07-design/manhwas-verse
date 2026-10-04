@@ -1,4 +1,4 @@
-import { resilientJson } from "./proxy-fetch.server";
+import { resilientHtml, resilientJson } from "./proxy-fetch.server";
 
 const PHENIX_API = "https://api.phenix-scans.co";
 const POSEIDON_BASE = "https://poseidon-scans.net";
@@ -59,16 +59,7 @@ async function listPhenix(page: number, search: string, genre: string) {
 
 
 async function firecrawlHtml(url: string): Promise<string> {
-  const key = process.env["FIRECRAWL_API_KEY"];
-  if (!key) throw new Error("Firecrawl non configuré (FIRECRAWL_API_KEY manquant)");
-  const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ url, formats: ["html"] }),
-  });
-  if (!res.ok) return "";
-  const body = (await res.json()) as { data?: { html?: string }; html?: string };
-  return body.data?.html ?? body.html ?? "";
+  return resilientHtml(url);
 }
 
 function titleFromSlug(slug: string) {
@@ -82,7 +73,7 @@ function titleFromSlug(slug: string) {
 async function listPoseidon(page: number, search: string) {
   const html = await firecrawlHtml(`${POSEIDON_BASE}/series${page > 1 ? `?page=${page}` : ""}`);
   const slugs = Array.from(
-    new Set(Array.from(html.matchAll(/\/serie\/([a-z0-9-]+)"/gi)).map((m) => m[1]!)),
+    new Set(Array.from(html.matchAll(/\/serie\/([a-z0-9-]+)["\/)?]/gi)).map((m) => m[1]!)),
   );
   const nq = search.toLowerCase();
   const entries: CatalogEntry[] = slugs

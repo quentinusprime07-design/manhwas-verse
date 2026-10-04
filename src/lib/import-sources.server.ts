@@ -1,4 +1,4 @@
-import { resilientJson } from "./proxy-fetch.server";
+import { resilientHtml, resilientJson } from "./proxy-fetch.server";
 
 const ANIME_SAMA_BASE = "https://anime-sama.to/s2/scans";
 const RAIJIN_BASE = "https://raijin-scans.fr";
@@ -288,29 +288,12 @@ async function detectPhenix(title: string): Promise<DetectedImport | null> {
 // Direct fetch is blocked (403), so we scrape through Firecrawl. Chapter pages
 // embed their page images as /api/chapters/{slug}/{chapterId}/{uuid}.
 async function firecrawlScrapeLinks(url: string): Promise<string[]> {
-  const key = process.env.FIRECRAWL_API_KEY;
-  if (!key) throw new Error("Firecrawl non configuré (FIRECRAWL_API_KEY manquant)");
-  const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ url, formats: ["links"] }),
-  });
-  if (!res.ok) return [];
-  const body = (await res.json()) as { data?: { links?: string[] }; links?: string[] };
-  return body.data?.links ?? body.links ?? [];
+  const html = await resilientHtml(url);
+  return Array.from(html.matchAll(/href="([^"]+)"/gi)).map((m) => m[1]!);
 }
 
 async function firecrawlScrapeHtml(url: string): Promise<string> {
-  const key = process.env.FIRECRAWL_API_KEY;
-  if (!key) throw new Error("Firecrawl non configuré (FIRECRAWL_API_KEY manquant)");
-  const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ url, formats: ["html"] }),
-  });
-  if (!res.ok) return "";
-  const body = (await res.json()) as { data?: { html?: string }; html?: string };
-  return body.data?.html ?? body.html ?? "";
+  return resilientHtml(url);
 }
 
 function poseidonSlugCandidates(input: string) {
