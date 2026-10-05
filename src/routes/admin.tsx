@@ -621,6 +621,93 @@ function Admin() {
         </div>
       </div>
 
+      {migratePreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setMigratePreview(null)}>
+          <div className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
+            <h2 className="mb-3 text-lg font-bold">
+              Aperçu — Phenix → {migratePreview.source === "anime-sama" ? "Anime-Sama" : "Poseidon Scans"}
+            </h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Rien n'a été modifié. {migratePreview.found.length} trouvé(s) · {migratePreview.notFound.length} sans correspondance.
+            </p>
+            {migratePreview.found.length > 0 && (
+              <div className="mb-3">
+                <h3 className="mb-1 text-xs font-semibold text-green-400">✅ Trouvés ({migratePreview.found.length})</h3>
+                <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border p-2 text-xs">
+                  {migratePreview.found.map((m) => (
+                    <li key={m.id}>{m.title} <span className="text-muted-foreground">({m.chapters} ch.)</span></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {migratePreview.notFound.length > 0 && (
+              <div className="mb-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold text-red-400">❌ Sans correspondance ({migratePreview.notFound.length})</h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1 text-xs"
+                    onClick={() =>
+                      downloadCsv("introuvables.csv", [["Titre"], ...migratePreview.notFound.map((t) => [t])])
+                    }
+                  >
+                    <DownloadCloud className="h-3 w-3" /> Export CSV
+                  </Button>
+                </div>
+                <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border p-2 text-xs">
+                  {migratePreview.notFound.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setMigratePreview(null)}>Annuler</Button>
+              <Button onClick={confirmMigrate} disabled={!migratePreview.found.length}>
+                Migrer les {migratePreview.found.length} trouvé(s)
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {migrateResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setMigrateResult(null)}>
+          <div className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
+            <h2 className="mb-3 text-lg font-bold">Résultat — migration vers {migrateResult.label}</h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              {migrateResult.ok} migré(s) · {migrateResult.failed.length} échec(s)
+            </p>
+            {migrateResult.failed.length > 0 && (
+              <div className="mb-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold text-red-400">❌ Introuvables / échecs ({migrateResult.failed.length})</h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1 text-xs"
+                    onClick={() =>
+                      downloadCsv("introuvables.csv", [["Titre"], ...migrateResult.failed.map((t) => [t])])
+                    }
+                  >
+                    <DownloadCloud className="h-3 w-3" /> Export CSV
+                  </Button>
+                </div>
+                <ul className="max-h-48 space-y-0.5 overflow-y-auto rounded-md border border-border p-2 text-xs">
+                  {migrateResult.failed.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="flex justify-end">
+              <Button variant="outline" onClick={() => setMigrateResult(null)}>Fermer</Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="mb-4 rounded-lg border border-border bg-card">
         <button
           type="button"
