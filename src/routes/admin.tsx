@@ -213,6 +213,13 @@ function Admin() {
   // Mise à jour globale
   const [bulkUpd, setBulkUpd] = useState<{ index: number; total: number; title: string } | null>(null);
   const [includeCompleted, setIncludeCompleted] = useState(false);
+  // Aperçu de migration Phenix → source cible (sans modification)
+  const [migratePreview, setMigratePreview] = useState<{
+    source: "poseidon-scans" | "anime-sama";
+    found: Array<{ id: string; title: string; chapters: number }>;
+    notFound: string[];
+  } | null>(null);
+  const [migrateResult, setMigrateResult] = useState<{ label: string; ok: number; failed: string[] } | null>(null);
 
   // Planification
   const [schedOpen, setSchedOpen] = useState(false);
