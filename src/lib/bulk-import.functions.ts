@@ -11,7 +11,7 @@ import {
 const batchSchema = z.object({
   ids: z.array(z.string().uuid()).min(1).max(4),
   concurrency: z.number().int().min(1).max(3).default(2),
-  source: z.enum(["auto", "poseidon-scans"]).default("auto"),
+  source: z.enum(["auto", "poseidon-scans", "anime-sama"]).default("auto"),
 });
 
 export type BulkUpdateResult = {
