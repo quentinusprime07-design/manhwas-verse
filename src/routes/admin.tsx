@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLibrary, type Manga } from "@/hooks/use-library";
 import { upsertManga, deleteManga, setMangaCompleted, setMangaPaused } from "@/lib/admin.functions";
 import { detectChapterCount, probeChapterRange } from "@/lib/import.functions";
-import { listPhenixManga, updateMangaBatch } from "@/lib/bulk-import.functions";
+import { listPhenixManga, updateMangaBatch, previewMigrationBatch } from "@/lib/bulk-import.functions";
 import { getSchedule, saveSchedule, listRuns, recordRun } from "@/lib/schedule.functions";
 
 import { CatalogBrowser } from "@/components/CatalogBrowser";
@@ -213,6 +213,13 @@ function Admin() {
   // Mise à jour globale
   const [bulkUpd, setBulkUpd] = useState<{ index: number; total: number; title: string } | null>(null);
   const [includeCompleted, setIncludeCompleted] = useState(false);
+  // Aperçu de migration Phenix → source cible (sans modification)
+  const [migratePreview, setMigratePreview] = useState<{
+    source: "poseidon-scans" | "anime-sama";
+    found: Array<{ id: string; title: string; chapters: number }>;
+    notFound: string[];
+  } | null>(null);
+  const [migrateResult, setMigrateResult] = useState<{ label: string; ok: number; failed: string[] } | null>(null);
 
   // Planification
   const [schedOpen, setSchedOpen] = useState(false);
@@ -297,8 +304,19 @@ function Admin() {
     }
   };
 
-  // Relance l'import auto pour tout le catalogue, par lots traités côté serveur
-  // avec une concurrence limitée (évite les timeouts).
+  const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const downloadCsv = (filename: string, rows: string[][]) => {
+    const csv = "﻿" + rows.map((r) => r.map(csvEscape).join(";")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Étape 1 : aperçu — sonde la source cible pour chaque manhwa Phenix,
+  // sans rien modifier dans la bibliothèque.
   const runMigrate = async (source: "poseidon-scans" | "anime-sama") => {
     if (bulkUpd) return;
     const label = source === "anime-sama" ? "Anime-Sama" : "Poseidon Scans";
@@ -310,9 +328,40 @@ function Admin() {
       setBulkUpd(null);
       return toast.error((e as Error).message);
     }
+    if (!targets.length) {
+      setBulkUpd(null);
+      return toast.info("Aucun manhwa ne vient de Phenix Scans");
+    }
+    const found: Array<{ id: string; title: string; chapters: number }> = [];
+    const notFound: string[] = [];
+    for (let i = 0; i < targets.length; i += 4) {
+      const slice = targets.slice(i, i + 4);
+      setBulkUpd({ index: i, total: targets.length, title: `Aperçu : ${slice.map((m) => m.title).join(", ")}` });
+      try {
+        const { results } = await previewMigrationBatch({
+          data: { ids: slice.map((m) => m.id), concurrency: 2, source },
+        });
+        for (const r of results) {
+          if (r.found) found.push({ id: r.id, title: r.title, chapters: r.chapters });
+          else notFound.push(r.title);
+        }
+      } catch {
+        for (const m of slice) notFound.push(m.title);
+      }
+    }
     setBulkUpd(null);
-    if (!targets.length) return toast.info("Aucun manhwa ne vient de Phenix Scans");
-    if (!confirm(`Passer ${targets.length} manhwa(s) de Phenix Scans à ${label} ? Ceux introuvables sur ${label} restent inchangés.`)) return;
+    setMigratePreview({ source, found, notFound });
+    toast.success(`Aperçu prêt : ${found.length} trouvé(s) sur ${label}, ${notFound.length} sans correspondance`);
+  };
+
+  // Étape 2 : après validation de l'aperçu, migre uniquement les trouvés.
+  const confirmMigrate = async () => {
+    const preview = migratePreview;
+    if (!preview) return;
+    setMigratePreview(null);
+    const label = preview.source === "anime-sama" ? "Anime-Sama" : "Poseidon Scans";
+    const targets = preview.found;
+    if (!targets.length) return toast.info(`Aucun manhwa trouvé sur ${label}`);
     let ok = 0;
     const failed: string[] = [];
     for (let i = 0; i < targets.length; i += 2) {
@@ -320,7 +369,7 @@ function Admin() {
       setBulkUpd({ index: i, total: targets.length, title: slice.map((m) => m.title).join(", ") });
       try {
         const { results } = await updateMangaBatch({
-          data: { ids: slice.map((m) => m.id), concurrency: 2, source },
+          data: { ids: slice.map((m) => m.id), concurrency: 2, source: preview.source },
         });
         for (const r of results) r.ok ? ok++ : failed.push(r.title);
       } catch {
@@ -329,8 +378,7 @@ function Admin() {
     }
     setBulkUpd(null);
     qc.invalidateQueries({ queryKey: ["library"] });
-    if (failed.length) toast.warning(`${ok} passé(s) sur ${label} · ${failed.length} introuvable(s) : ${failed.slice(0, 5).join(", ")}`);
-    else toast.success(`${ok} manhwa(s) passé(s) sur ${label}`);
+    setMigrateResult({ label, ok, failed });
   };
 
   const runUpdateAll = async () => {
@@ -572,6 +620,93 @@ function Admin() {
           </Button>
         </div>
       </div>
+
+      {migratePreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setMigratePreview(null)}>
+          <div className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
+            <h2 className="mb-3 text-lg font-bold">
+              Aperçu — Phenix → {migratePreview.source === "anime-sama" ? "Anime-Sama" : "Poseidon Scans"}
+            </h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Rien n'a été modifié. {migratePreview.found.length} trouvé(s) · {migratePreview.notFound.length} sans correspondance.
+            </p>
+            {migratePreview.found.length > 0 && (
+              <div className="mb-3">
+                <h3 className="mb-1 text-xs font-semibold text-green-400">✅ Trouvés ({migratePreview.found.length})</h3>
+                <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border p-2 text-xs">
+                  {migratePreview.found.map((m) => (
+                    <li key={m.id}>{m.title} <span className="text-muted-foreground">({m.chapters} ch.)</span></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {migratePreview.notFound.length > 0 && (
+              <div className="mb-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold text-red-400">❌ Sans correspondance ({migratePreview.notFound.length})</h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1 text-xs"
+                    onClick={() =>
+                      downloadCsv("introuvables.csv", [["Titre"], ...migratePreview.notFound.map((t) => [t])])
+                    }
+                  >
+                    <DownloadCloud className="h-3 w-3" /> Export CSV
+                  </Button>
+                </div>
+                <ul className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border p-2 text-xs">
+                  {migratePreview.notFound.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setMigratePreview(null)}>Annuler</Button>
+              <Button onClick={confirmMigrate} disabled={!migratePreview.found.length}>
+                Migrer les {migratePreview.found.length} trouvé(s)
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {migrateResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setMigrateResult(null)}>
+          <div className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
+            <h2 className="mb-3 text-lg font-bold">Résultat — migration vers {migrateResult.label}</h2>
+            <p className="mb-3 text-sm text-muted-foreground">
+              {migrateResult.ok} migré(s) · {migrateResult.failed.length} échec(s)
+            </p>
+            {migrateResult.failed.length > 0 && (
+              <div className="mb-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <h3 className="text-xs font-semibold text-red-400">❌ Introuvables / échecs ({migrateResult.failed.length})</h3>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1 text-xs"
+                    onClick={() =>
+                      downloadCsv("introuvables.csv", [["Titre"], ...migrateResult.failed.map((t) => [t])])
+                    }
+                  >
+                    <DownloadCloud className="h-3 w-3" /> Export CSV
+                  </Button>
+                </div>
+                <ul className="max-h-48 space-y-0.5 overflow-y-auto rounded-md border border-border p-2 text-xs">
+                  {migrateResult.failed.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="flex justify-end">
+              <Button variant="outline" onClick={() => setMigrateResult(null)}>Fermer</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="mb-4 rounded-lg border border-border bg-card">
         <button
