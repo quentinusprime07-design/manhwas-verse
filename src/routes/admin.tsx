@@ -304,8 +304,19 @@ function Admin() {
     }
   };
 
-  // Relance l'import auto pour tout le catalogue, par lots traités côté serveur
-  // avec une concurrence limitée (évite les timeouts).
+  const csvEscape = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const downloadCsv = (filename: string, rows: string[][]) => {
+    const csv = "﻿" + rows.map((r) => r.map(csvEscape).join(";")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Étape 1 : aperçu — sonde la source cible pour chaque manhwa Phenix,
+  // sans rien modifier dans la bibliothèque.
   const runMigrate = async (source: "poseidon-scans" | "anime-sama") => {
     if (bulkUpd) return;
     const label = source === "anime-sama" ? "Anime-Sama" : "Poseidon Scans";
@@ -317,9 +328,40 @@ function Admin() {
       setBulkUpd(null);
       return toast.error((e as Error).message);
     }
+    if (!targets.length) {
+      setBulkUpd(null);
+      return toast.info("Aucun manhwa ne vient de Phenix Scans");
+    }
+    const found: Array<{ id: string; title: string; chapters: number }> = [];
+    const notFound: string[] = [];
+    for (let i = 0; i < targets.length; i += 4) {
+      const slice = targets.slice(i, i + 4);
+      setBulkUpd({ index: i, total: targets.length, title: `Aperçu : ${slice.map((m) => m.title).join(", ")}` });
+      try {
+        const { results } = await previewMigrationBatch({
+          data: { ids: slice.map((m) => m.id), concurrency: 2, source },
+        });
+        for (const r of results) {
+          if (r.found) found.push({ id: r.id, title: r.title, chapters: r.chapters });
+          else notFound.push(r.title);
+        }
+      } catch {
+        for (const m of slice) notFound.push(m.title);
+      }
+    }
     setBulkUpd(null);
-    if (!targets.length) return toast.info("Aucun manhwa ne vient de Phenix Scans");
-    if (!confirm(`Passer ${targets.length} manhwa(s) de Phenix Scans à ${label} ? Ceux introuvables sur ${label} restent inchangés.`)) return;
+    setMigratePreview({ source, found, notFound });
+    toast.success(`Aperçu prêt : ${found.length} trouvé(s) sur ${label}, ${notFound.length} sans correspondance`);
+  };
+
+  // Étape 2 : après validation de l'aperçu, migre uniquement les trouvés.
+  const confirmMigrate = async () => {
+    const preview = migratePreview;
+    if (!preview) return;
+    setMigratePreview(null);
+    const label = preview.source === "anime-sama" ? "Anime-Sama" : "Poseidon Scans";
+    const targets = preview.found;
+    if (!targets.length) return toast.info(`Aucun manhwa trouvé sur ${label}`);
     let ok = 0;
     const failed: string[] = [];
     for (let i = 0; i < targets.length; i += 2) {
@@ -327,7 +369,7 @@ function Admin() {
       setBulkUpd({ index: i, total: targets.length, title: slice.map((m) => m.title).join(", ") });
       try {
         const { results } = await updateMangaBatch({
-          data: { ids: slice.map((m) => m.id), concurrency: 2, source },
+          data: { ids: slice.map((m) => m.id), concurrency: 2, source: preview.source },
         });
         for (const r of results) r.ok ? ok++ : failed.push(r.title);
       } catch {
@@ -336,8 +378,7 @@ function Admin() {
     }
     setBulkUpd(null);
     qc.invalidateQueries({ queryKey: ["library"] });
-    if (failed.length) toast.warning(`${ok} passé(s) sur ${label} · ${failed.length} introuvable(s) : ${failed.slice(0, 5).join(", ")}`);
-    else toast.success(`${ok} manhwa(s) passé(s) sur ${label}`);
+    setMigrateResult({ label, ok, failed });
   };
 
   const runUpdateAll = async () => {
