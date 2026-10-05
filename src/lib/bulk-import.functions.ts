@@ -100,6 +100,37 @@ export const updateMangaBatch = createServerFn({ method: "POST" })
     return { results };
   });
 
+export type PreviewResult = { id: string; title: string; found: boolean; chapters: number };
+
+/**
+ * Aperçu de migration : vérifie pour chaque manhwa si la source cible le
+ * propose, SANS modifier la bibliothèque. Même découpage en lots que
+ * updateMangaBatch pour rester sous le timeout serverless.
+ */
+export const previewMigrationBatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => batchSchema.parse(data))
+  .handler(async ({ data, context }): Promise<{ results: PreviewResult[] }> => {
+    await assertImportAdmin(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: rows, error } = await supabaseAdmin
+      .from("library")
+      .select("id, title")
+      .in("id", data.ids);
+    if (error) throw new Error("Lecture du catalogue impossible");
+
+    const results = await runWithLimit(rows ?? [], data.concurrency, async (row) => {
+      try {
+        const detected = await detectImportSource(row.title, data.source);
+        return { id: row.id, title: row.title, found: !!detected?.count, chapters: detected?.count ?? 0 };
+      } catch {
+        return { id: row.id, title: row.title, found: false, chapters: 0 };
+      }
+    });
+    return { results };
+  });
+
 /** Liste les manhwas dont les chapitres viennent actuellement de Phenix Scans. */
 export const listPhenixManga = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
