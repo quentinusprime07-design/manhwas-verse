@@ -559,9 +559,13 @@ function Admin() {
             <DownloadCloud className="h-4 w-4" />
             {bulkUpd ? "Mise à jour…" : "Tout mettre à jour"}
           </Button>
-          <Button variant="outline" onClick={runMigratePoseidon} disabled={!!bulkUpd} className="gap-1">
+          <Button variant="outline" onClick={() => runMigrate("poseidon-scans")} disabled={!!bulkUpd} className="gap-1">
             <DownloadCloud className="h-4 w-4" />
             Phenix → Poseidon
+          </Button>
+          <Button variant="outline" onClick={() => runMigrate("anime-sama")} disabled={!!bulkUpd} className="gap-1">
+            <DownloadCloud className="h-4 w-4" />
+            Phenix → Anime-Sama
           </Button>
           <Button onClick={openNew} className="gap-1">
             <Plus className="h-4 w-4" /> Nouveau manhwa
