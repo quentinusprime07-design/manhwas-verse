@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLibrary, type Manga } from "@/hooks/use-library";
 import { upsertManga, deleteManga, setMangaCompleted, setMangaPaused } from "@/lib/admin.functions";
 import { detectChapterCount, probeChapterRange } from "@/lib/import.functions";
-import { listPhenixManga, updateMangaBatch } from "@/lib/bulk-import.functions";
+import { listPhenixManga, updateMangaBatch, previewMigrationBatch } from "@/lib/bulk-import.functions";
 import { getSchedule, saveSchedule, listRuns, recordRun } from "@/lib/schedule.functions";
 
 import { CatalogBrowser } from "@/components/CatalogBrowser";
