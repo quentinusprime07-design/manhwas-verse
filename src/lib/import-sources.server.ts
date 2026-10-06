@@ -133,6 +133,22 @@ async function detectAnimeSama(title: string): Promise<DetectedImport | null> {
 }
 
 async function lastIndex(probe: (n: number) => Promise<boolean>): Promise<number> {
+  if (!(await probe(1))) return 0;
+  let hi = 1;
+  while (await probe(hi * 2)) {
+    hi *= 2;
+    if (hi > 100000) break;
+  }
+  let lo = hi;
+  let high = hi * 2;
+  while (lo < high) {
+    const mid = Math.ceil((lo + high) / 2);
+    if (await probe(mid)) lo = mid;
+    else high = mid - 1;
+  }
+  return lo;
+}
+
 
 function raijinSlugCandidates(input: string) {
   const url = firstUrl(input) || input;
