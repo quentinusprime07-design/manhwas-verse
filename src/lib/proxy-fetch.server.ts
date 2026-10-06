@@ -47,6 +47,39 @@ export async function resilientJson<T>(
   return firecrawlJson<T>(url);
 }
 
+/**
+ * HTML rendu (JS exécuté) via Firecrawl, avec un script optionnel exécuté
+ * avant la capture (ex: changer de chapitre dans un lecteur dynamique).
+ */
+export async function firecrawlRenderedHtml(url: string, script?: string): Promise<string> {
+  const key = process.env["FIRECRAWL_API_KEY"];
+  if (!key) return "";
+  try {
+    const actions = script
+      ? [
+          { type: "executeJavascript", script },
+          { type: "wait", milliseconds: 5000 },
+        ]
+      : undefined;
+    const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url,
+        formats: ["html"],
+        onlyMainContent: false,
+        waitFor: 2500,
+        ...(actions ? { actions } : {}),
+      }),
+    });
+    if (!res.ok) return "";
+    const b = (await res.json()) as { data?: { html?: string } };
+    return b.data?.html ?? "";
+  } catch {
+    return "";
+  }
+}
+
 const BROWSER_HEADERS: Record<string, string> = {
   "User-Agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
