@@ -1,4 +1,4 @@
-import { resilientHtml, resilientJson } from "./proxy-fetch.server";
+import { firecrawlRenderedHtml, resilientHtml, resilientJson } from "./proxy-fetch.server";
 
 const ANIME_SAMA_BASE = "https://anime-sama.to/s2/scans";
 const RAIJIN_BASE = "https://raijin-scans.fr";
@@ -24,17 +24,6 @@ export async function assertImportAdmin(userId: string) {
   if (!data) throw new Error("Accès refusé : administrateur requis");
 }
 
-function imageHeaders(referer: string): Record<string, string> {
-  return {
-    "User-Agent": UA,
-    Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-    "Accept-Language": "fr-FR,fr;q=0.9,en;q=0.8",
-    Referer: referer,
-    "Sec-Fetch-Dest": "image",
-    "Sec-Fetch-Mode": "no-cors",
-    "Sec-Fetch-Site": "same-origin",
-  };
-}
 
 function uniq(values: string[]) {
   return Array.from(new Set(values.map((v) => v.trim()).filter(Boolean)));
@@ -52,11 +41,6 @@ function firstUrl(value: string) {
   return value.match(/https?:\/\/\S+/i)?.[0]?.replace(/[),.;]+$/, "") ?? "";
 }
 
-function toTitleCase(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/\b[\p{L}\p{N}]/gu, (char) => char.toUpperCase());
-}
 
 function slugifySourceTitle(value: string) {
   return value
@@ -68,51 +52,68 @@ function slugifySourceTitle(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
-function animeSamaTitleFromUrl(input: string) {
-  const url = firstUrl(input) || input;
-  const direct = url.match(/anime-sama\.[^/]+\/s2\/scans\/([^/?#]+)(?:\/|$)/i)?.[1];
-  if (direct) return decodePathPart(direct);
-
-  const scanPath = url.match(/anime-sama\.[^/]+\/catalogue\/([^/?#]+)\/scan/i)?.[1];
-  return scanPath ? decodePathPart(scanPath).replace(/-/g, " ") : "";
-}
-
-function animeSamaTitleCandidates(input: string) {
-  const fromUrl = animeSamaTitleFromUrl(input);
-  const spaced = input.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
-  const fromUrlSpaced = fromUrl.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
-  return uniq([
-    fromUrl,
-    fromUrlSpaced,
-    toTitleCase(fromUrl),
-    toTitleCase(fromUrlSpaced),
-    input,
-    spaced,
-    toTitleCase(input),
-    toTitleCase(spaced),
-  ]);
-}
-
 function animeSamaPageUrl(title: string, chapter: number, page: number) {
   return `${ANIME_SAMA_BASE}/${encodeURIComponent(title)}/${chapter}/${page}.jpg`;
 }
 
-async function headOk(url: string): Promise<boolean> {
-  try {
-    const res = await fetch(url, {
-      method: "GET",
-      headers: { ...imageHeaders(`${ANIME_SAMA_BASE}/`), Range: "bytes=0-0" },
-    });
-    if (!(res.status === 200 || res.status === 206)) {
-      await res.body?.cancel();
-      return false;
-    }
-    const type = (res.headers.get("content-type") || "").toLowerCase();
-    await res.body?.cancel();
-    return type.startsWith("image") || type === "application/octet-stream";
-  } catch {
-    return false;
+// --- Anime-Sama -----------------------------------------------------------
+// Le site bloque les requêtes directes (Cloudflare 403), y compris sur les
+// images. On passe donc par Firecrawl avec rendu JS : la page catalogue
+// contient la liste des chapitres (<option>Chapitre N</option>) et, après
+// sélection d'un chapitre, les URLs des pages /s2/scans/<titre>/<ch>/<p>.jpg.
+
+function animeSamaSlugCandidates(input: string) {
+  const url = firstUrl(input) || input;
+  const fromCatalogue = url.match(/anime-sama\.[^/]+\/catalogue\/([^/?#]+)/i)?.[1];
+  const fromScans = url.match(/anime-sama\.[^/]+\/s2\/scans\/([^/?#]+)/i)?.[1];
+  return uniq([
+    fromCatalogue ? decodePathPart(fromCatalogue) : "",
+    fromScans ? slugifySourceTitle(decodePathPart(fromScans)) : "",
+    slugifySourceTitle(input),
+    slugifySourceTitle(input.replace(/[-_]+/g, " ")),
+  ]);
+}
+
+function animeSamaCatalogueUrl(slug: string) {
+  return `https://anime-sama.to/catalogue/${encodeURIComponent(slug)}/scan/vf/`;
+}
+
+function fetchAnimeSamaCatalogue(slug: string, chapterIndex?: number): Promise<string> {
+  const script =
+    chapterIndex == null
+      ? undefined
+      : `const s=document.querySelector("#selectChapitres"); s.selectedIndex=${chapterIndex}; s.dispatchEvent(new Event("change"));`;
+  return firecrawlRenderedHtml(animeSamaCatalogueUrl(slug), script);
+}
+
+function parseAnimeSamaChapterCount(html: string): number {
+  let max = 0;
+  for (const m of html.matchAll(/<option[^>]*>\s*Chapitre\s+(\d+(?:\.\d+)?)\s*<\/option>/gi)) {
+    max = Math.max(max, Math.floor(Number(m[1])));
   }
+  return max;
+}
+
+function parseAnimeSamaPages(html: string): Array<{ title: string; chapter: number; page: number }> {
+  const out: Array<{ title: string; chapter: number; page: number }> = [];
+  for (const m of html.matchAll(/\/s2\/scans\/([^"\s/]+)\/(\d+)\/(\d+)\.jpg/gi)) {
+    out.push({ title: decodePathPart(m[1]), chapter: Number(m[2]), page: Number(m[3]) });
+  }
+  return out;
+}
+
+// detected.title encode "slug|titreScan" pour retrouver les deux ensuite.
+async function detectAnimeSama(title: string): Promise<DetectedImport | null> {
+  for (const slug of animeSamaSlugCandidates(title)) {
+    const html = await fetchAnimeSamaCatalogue(slug);
+    if (!html) continue;
+    const count = parseAnimeSamaChapterCount(html);
+    if (count > 0) {
+      const scanTitle = parseAnimeSamaPages(html)[0]?.title ?? slug;
+      return { count, source: "anime-sama", title: `${slug}|${scanTitle}` };
+    }
+  }
+  return null;
 }
 
 async function lastIndex(probe: (n: number) => Promise<boolean>): Promise<number> {
@@ -132,13 +133,6 @@ async function lastIndex(probe: (n: number) => Promise<boolean>): Promise<number
   return lo;
 }
 
-async function detectAnimeSama(title: string): Promise<DetectedImport | null> {
-  for (const candidate of animeSamaTitleCandidates(title)) {
-    const count = await lastIndex((n) => headOk(animeSamaPageUrl(candidate, n, 1)));
-    if (count > 0) return { count, source: "anime-sama", title: candidate };
-  }
-  return null;
-}
 
 function raijinSlugCandidates(input: string) {
   const url = firstUrl(input) || input;
@@ -439,18 +433,33 @@ export async function getChapterRange(title: string, source: ResolvedSource, sta
   }
 
 
+  if (source === "anime-sama") {
+    // title vient de detectAnimeSama au format "slug|titreScan"
+    const [slug, scanTitle0] = title.includes("|") ? title.split("|") : [slugifySourceTitle(title), ""];
+    let scanTitle = scanTitle0;
+    const chapters: Array<{ chapter: number; urls: string[] }> = [];
+    for (let chap = start; chap <= end; chap++) {
+      try {
+        const html = await fetchAnimeSamaCatalogue(slug, chap - 1);
+        const pages = parseAnimeSamaPages(html)
+          .filter((p) => p.chapter === chap)
+          .sort((a, b) => a.page - b.page);
+        if (pages.length) scanTitle = pages[0]!.title;
+        chapters.push({
+          chapter: chap,
+          urls: pages.map((p) => animeSamaPageUrl(scanTitle, chap, p.page)),
+        });
+      } catch {
+        chapters.push({ chapter: chap, urls: [] });
+      }
+    }
+    return { chapters, source, title: slug };
+  }
+
   const chapters = await Promise.all(
     Array.from({ length: end - start + 1 }, (_, i) => start + i).map(async (chap) => {
-      if (source === "raijin-scans") {
-        const result = await fetchRaijinChapter(title, chap);
-        return { chapter: chap, urls: result.urls };
-      }
-
-      const pages = await lastIndex((p) => headOk(animeSamaPageUrl(title, chap, p)));
-      return {
-        chapter: chap,
-        urls: Array.from({ length: pages }, (_, p) => animeSamaPageUrl(title, chap, p + 1)),
-      };
+      const result = await fetchRaijinChapter(title, chap);
+      return { chapter: chap, urls: result.urls };
     }),
   );
   return { chapters, source, title };
