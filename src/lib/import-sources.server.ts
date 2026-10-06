@@ -1,4 +1,4 @@
-import { resilientHtml, resilientJson } from "./proxy-fetch.server";
+import { firecrawlRenderedHtml, resilientHtml, resilientJson } from "./proxy-fetch.server";
 
 const ANIME_SAMA_BASE = "https://anime-sama.to/s2/scans";
 const RAIJIN_BASE = "https://raijin-scans.fr";
