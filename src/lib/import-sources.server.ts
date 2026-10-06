@@ -41,11 +41,6 @@ function firstUrl(value: string) {
   return value.match(/https?:\/\/\S+/i)?.[0]?.replace(/[),.;]+$/, "") ?? "";
 }
 
-function toTitleCase(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/\b[\p{L}\p{N}]/gu, (char) => char.toUpperCase());
-}
 
 function slugifySourceTitle(value: string) {
   return value
