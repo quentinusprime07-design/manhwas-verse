@@ -433,18 +433,33 @@ export async function getChapterRange(title: string, source: ResolvedSource, sta
   }
 
 
+  if (source === "anime-sama") {
+    // title vient de detectAnimeSama au format "slug|titreScan"
+    const [slug, scanTitle0] = title.includes("|") ? title.split("|") : [slugifySourceTitle(title), ""];
+    let scanTitle = scanTitle0;
+    const chapters: Array<{ chapter: number; urls: string[] }> = [];
+    for (let chap = start; chap <= end; chap++) {
+      try {
+        const html = await fetchAnimeSamaCatalogue(slug, chap - 1);
+        const pages = parseAnimeSamaPages(html)
+          .filter((p) => p.chapter === chap)
+          .sort((a, b) => a.page - b.page);
+        if (pages.length) scanTitle = pages[0]!.title;
+        chapters.push({
+          chapter: chap,
+          urls: pages.map((p) => animeSamaPageUrl(scanTitle, chap, p.page)),
+        });
+      } catch {
+        chapters.push({ chapter: chap, urls: [] });
+      }
+    }
+    return { chapters, source, title: slug };
+  }
+
   const chapters = await Promise.all(
     Array.from({ length: end - start + 1 }, (_, i) => start + i).map(async (chap) => {
-      if (source === "raijin-scans") {
-        const result = await fetchRaijinChapter(title, chap);
-        return { chapter: chap, urls: result.urls };
-      }
-
-      const pages = await lastIndex((p) => headOk(animeSamaPageUrl(title, chap, p)));
-      return {
-        chapter: chap,
-        urls: Array.from({ length: pages }, (_, p) => animeSamaPageUrl(title, chap, p + 1)),
-      };
+      const result = await fetchRaijinChapter(title, chap);
+      return { chapter: chap, urls: result.urls };
     }),
   );
   return { chapters, source, title };
