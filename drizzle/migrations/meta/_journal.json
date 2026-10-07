@@ -8,6 +8,13 @@
       "when": 1789153105358,
       "tag": "0000_premium_system",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791390995079,
+      "tag": "0001_add_x_manhwa_selection",
+      "breakpoints": true
     }
   ]
 }

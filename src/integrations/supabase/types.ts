@@ -80,6 +80,7 @@ export type Database = {
           is_completed: boolean
           is_new: boolean
           is_paused: boolean
+          is_x_manhwa: boolean
           last_chapter_at: string
           stars: number
           title: string
@@ -96,6 +97,7 @@ export type Database = {
           is_completed?: boolean
           is_new?: boolean
           is_paused?: boolean
+          is_x_manhwa?: boolean
           last_chapter_at?: string
           stars?: number
           title: string
@@ -112,6 +114,7 @@ export type Database = {
           is_completed?: boolean
           is_new?: boolean
           is_paused?: boolean
+          is_x_manhwa?: boolean
           last_chapter_at?: string
           stars?: number
           title?: string
@@ -356,6 +359,7 @@ export type Database = {
           is_completed: boolean | null
           is_new: boolean | null
           is_paused: boolean | null
+          is_x_manhwa: boolean | null
           last_chapter_at: string | null
           stars: number | null
           title: string | null
@@ -370,6 +374,7 @@ export type Database = {
           is_completed?: boolean | null
           is_new?: boolean | null
           is_paused?: boolean | null
+          is_x_manhwa?: boolean | null
           last_chapter_at?: string | null
           stars?: number | null
           title?: string | null
@@ -384,6 +389,7 @@ export type Database = {
           is_completed?: boolean | null
           is_new?: boolean | null
           is_paused?: boolean | null
+          is_x_manhwa?: boolean | null
           last_chapter_at?: string | null
           stars?: number | null
           title?: string | null
