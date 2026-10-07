@@ -120,9 +120,14 @@ export const previewMigrationBatch = createServerFn({ method: "POST" })
       .in("id", data.ids);
     if (error) throw new Error("Lecture du catalogue impossible");
 
-    const results = await runWithLimit(rows ?? [], data.concurrency, async (row) => {
+    // Anime-Sama passe par Firecrawl (rendu JS) : on sérialise et on espace
+    // les appels pour ne pas dépasser la limite de requêtes par minute.
+    const isAnimeSama = data.source === "anime-sama";
+    const limit = isAnimeSama ? 1 : data.concurrency;
+    const results = await runWithLimit(rows ?? [], limit, async (row) => {
       try {
         const detected = await detectImportSource(row.title, data.source);
+        if (isAnimeSama) await new Promise((r) => setTimeout(r, 800));
         return { id: row.id, title: row.title, found: !!detected?.count, chapters: detected?.count ?? 0 };
       } catch {
         return { id: row.id, title: row.title, found: false, chapters: 0 };
