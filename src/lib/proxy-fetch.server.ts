@@ -54,30 +54,39 @@ export async function resilientJson<T>(
 export async function firecrawlRenderedHtml(url: string, script?: string): Promise<string> {
   const key = process.env["FIRECRAWL_API_KEY"];
   if (!key) return "";
-  try {
-    const actions = script
-      ? [
-          { type: "executeJavascript", script },
-          { type: "wait", milliseconds: 5000 },
-        ]
-      : undefined;
-    const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        url,
-        formats: ["html"],
-        onlyMainContent: false,
-        waitFor: 2500,
-        ...(actions ? { actions } : {}),
-      }),
-    });
-    if (!res.ok) return "";
-    const b = (await res.json()) as { data?: { html?: string } };
-    return b.data?.html ?? "";
-  } catch {
-    return "";
+  const actions = script
+    ? [
+        { type: "executeJavascript", script },
+        { type: "wait", milliseconds: 5000 },
+      ]
+    : undefined;
+  const body = JSON.stringify({
+    url,
+    formats: ["html"],
+    onlyMainContent: false,
+    waitFor: 2500,
+    ...(actions ? { actions } : {}),
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch("https://api.firecrawl.dev/v2/scrape", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body,
+      });
+      if (res.status === 429 && attempt === 0) {
+        await res.body?.cancel();
+        await new Promise((r) => setTimeout(r, 12000));
+        continue;
+      }
+      if (!res.ok) return "";
+      const b = (await res.json()) as { data?: { html?: string } };
+      return b.data?.html ?? "";
+    } catch {
+      return "";
+    }
   }
+  return "";
 }
 
 const BROWSER_HEADERS: Record<string, string> = {
