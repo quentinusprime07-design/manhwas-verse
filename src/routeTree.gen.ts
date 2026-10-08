@@ -15,6 +15,7 @@ import { Route as FavorisRouteImport } from './routes/favoris'
 import { Route as HistoriqueRouteImport } from './routes/historique'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProfilRouteImport } from './routes/profil'
+import { Route as XManhwaRouteImport } from './routes/x-manhwa'
 import { Route as MangaSlugRouteImport } from './routes/manga.$slug'
 import { Route as MangaSlugChapterRouteImport } from './routes/manga.$slug.$chapter'
 import { Route as ApiPublicCoverFileRouteImport } from './routes/api/public/cover/$file'
@@ -49,6 +50,11 @@ const LoginRoute = LoginRouteImport.update({
 const ProfilRoute = ProfilRouteImport.update({
   id: '/profil',
   path: '/profil',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const XManhwaRoute = XManhwaRouteImport.update({
+  id: '/x-manhwa',
+  path: '/x-manhwa',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MangaSlugRoute = MangaSlugRouteImport.update({
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/historique': typeof HistoriqueRoute
   '/login': typeof LoginRoute
   '/profil': typeof ProfilRoute
+  '/x-manhwa': typeof XManhwaRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
   '/api/public/cover/$file': typeof ApiPublicCoverFileRoute
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/historique': typeof HistoriqueRoute
   '/login': typeof LoginRoute
   '/profil': typeof ProfilRoute
+  '/x-manhwa': typeof XManhwaRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
   '/api/public/cover/$file': typeof ApiPublicCoverFileRoute
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/historique': typeof HistoriqueRoute
   '/login': typeof LoginRoute
   '/profil': typeof ProfilRoute
+  '/x-manhwa': typeof XManhwaRoute
   '/manga/$slug': typeof MangaSlugRouteWithChildren
   '/manga/$slug/$chapter': typeof MangaSlugChapterRoute
   '/api/public/cover/$file': typeof ApiPublicCoverFileRoute
@@ -128,6 +137,7 @@ export interface FileRouteTypes {
     | '/historique'
     | '/login'
     | '/profil'
+    | '/x-manhwa'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
     | '/api/public/cover/$file'
@@ -141,6 +151,7 @@ export interface FileRouteTypes {
     | '/historique'
     | '/login'
     | '/profil'
+    | '/x-manhwa'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
     | '/api/public/cover/$file'
@@ -154,6 +165,7 @@ export interface FileRouteTypes {
     | '/historique'
     | '/login'
     | '/profil'
+    | '/x-manhwa'
     | '/manga/$slug'
     | '/manga/$slug/$chapter'
     | '/api/public/cover/$file'
@@ -168,6 +180,7 @@ export interface RootRouteChildren {
   HistoriqueRoute: typeof HistoriqueRoute
   LoginRoute: typeof LoginRoute
   ProfilRoute: typeof ProfilRoute
+  XManhwaRoute: typeof XManhwaRoute
   MangaSlugRoute: typeof MangaSlugRouteWithChildren
   ApiPublicCoverFileRoute: typeof ApiPublicCoverFileRoute
   ApiPublicHooksScheduledUpdateRoute: typeof ApiPublicHooksScheduledUpdateRoute
@@ -216,6 +229,13 @@ declare module '@tanstack/react-router' {
       path: '/profil'
       fullPath: '/profil'
       preLoaderRoute: typeof ProfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/x-manhwa': {
+      id: '/x-manhwa'
+      path: '/x-manhwa'
+      fullPath: '/x-manhwa'
+      preLoaderRoute: typeof XManhwaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manga/$slug': {
@@ -275,6 +295,7 @@ const rootRouteChildren: RootRouteChildren = {
   HistoriqueRoute: HistoriqueRoute,
   LoginRoute: LoginRoute,
   ProfilRoute: ProfilRoute,
+  XManhwaRoute: XManhwaRoute,
   MangaSlugRoute: MangaSlugRouteWithChildren,
   ApiPublicCoverFileRoute: ApiPublicCoverFileRoute,
   ApiPublicHooksScheduledUpdateRoute: ApiPublicHooksScheduledUpdateRoute,
