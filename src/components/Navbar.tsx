@@ -14,10 +14,12 @@ import {
   X,
   Sun,
   Moon,
+  Crown,
   type LucideIcon,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { SearchDialog } from "@/components/SearchDialog";
+import { useProfile } from "@/hooks/use-library";
 
 function NavLink({
   to,
@@ -78,6 +80,7 @@ function NavLink({
 
 export function Navbar() {
   const { user, isAdmin, signOut } = useAuth();
+  const { data: profile } = useProfile();
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -116,6 +119,9 @@ export function Navbar() {
       { to: "/historique", label: "Historique", icon: BookOpen },
       { to: "/profil", label: "Profil", icon: UserIcon }
     );
+  }
+  if (isAdmin || profile?.is_premium) {
+    items.push({ to: "/x-manhwa", label: "X-Manhwa", icon: Crown });
   }
   if (isAdmin) {
     items.push({ to: "/admin", label: "Admin", icon: Shield, admin: true });

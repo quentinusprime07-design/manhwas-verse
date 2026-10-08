@@ -13,6 +13,7 @@ export type Manga = {
   is_new: boolean;
   is_completed: boolean;
   is_paused: boolean;
+  is_x_manhwa: boolean;
   chapters?: Array<{ urls?: string[] }> | null;
   chapter_count: number;
   updated_at: string;
