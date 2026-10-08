@@ -5,7 +5,7 @@ import { Plus, Pencil, Trash2, X, Upload, DownloadCloud } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useLibrary, type Manga } from "@/hooks/use-library";
-import { upsertManga, deleteManga, setMangaCompleted, setMangaPaused } from "@/lib/admin.functions";
+import { upsertManga, deleteManga, setMangaCompleted, setMangaPaused, setMangaX } from "@/lib/admin.functions";
 import { detectChapterCount, probeChapterRange } from "@/lib/import.functions";
 import { listPhenixManga, updateMangaBatch, previewMigrationBatch } from "@/lib/bulk-import.functions";
 import { getSchedule, saveSchedule, listRuns, recordRun } from "@/lib/schedule.functions";
@@ -32,6 +32,7 @@ type FormState = {
   is_new: boolean;
   is_completed: boolean;
   is_paused: boolean;
+  is_x_manhwa: boolean;
   chapters: Array<{ urls: string[] }>;
 };
 
@@ -54,6 +55,7 @@ const emptyForm = (): FormState => ({
   is_new: false,
   is_completed: false,
   is_paused: false,
+  is_x_manhwa: false,
   chapters: [],
 });
 
@@ -96,6 +98,7 @@ function MangaTable({
   onDelete,
   onToggleCompleted,
   onTogglePaused,
+  onToggleX,
 }: {
   items: Manga[];
   emptyText: string;
@@ -104,6 +107,7 @@ function MangaTable({
   onDelete: (m: Manga) => void;
   onToggleCompleted: (m: Manga) => void;
   onTogglePaused: (m: Manga) => void;
+  onToggleX: (m: Manga) => void;
 }) {
   if (!items.length) {
     return <p className="p-4 text-center text-sm text-muted-foreground">{emptyText}</p>;
@@ -117,6 +121,7 @@ function MangaTable({
             <th className="p-3">Titre</th>
             <th className="p-3 w-24" title="Ne sera pas mis à jour automatiquement">Terminé</th>
             <th className="p-3 w-24" title="Exclu des mises à jour (reprise plus tard)">En pause</th>
+            <th className="p-3 w-24" title="Visible dans l’espace premium X-Manhwa">X-Manhwa</th>
             <th className="p-3">Genre</th>
             <th className="p-3">Chap.</th>
             <th className="p-3">★</th>
@@ -153,6 +158,17 @@ function MangaTable({
                     checked={m.is_completed}
                     onChange={() => onToggleCompleted(m)}
                     aria-label={`Marquer ${m.title} comme terminé`}
+                  />
+                </label>
+              </td>
+              <td className="p-3">
+                <label className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-[var(--mv-gold)]"
+                    checked={m.is_x_manhwa}
+                    onChange={() => onToggleX(m)}
+                    aria-label={`Afficher ${m.title} dans X-Manhwa`}
                   />
                 </label>
               </td>
@@ -277,6 +293,7 @@ function Admin() {
         is_new: manga.is_new,
         is_completed: manga.is_completed,
         is_paused: manga.is_paused,
+        is_x_manhwa: manga.is_x_manhwa,
         chapters: withPages,
       },
     });
@@ -455,6 +472,7 @@ function Admin() {
           is_new: f.is_new,
           is_completed: f.is_completed,
           is_paused: f.is_paused,
+          is_x_manhwa: f.is_x_manhwa,
           chapters: f.chapters,
         },
       });
@@ -489,6 +507,14 @@ function Admin() {
   const togglePaused = useMutation({
     mutationFn: async (m: Manga) => {
       await setMangaPaused({ data: { id: m.id, is_paused: !m.is_paused } });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["library"] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const toggleX = useMutation({
+    mutationFn: async (m: Manga) => {
+      await setMangaX({ data: { id: m.id, is_x_manhwa: !m.is_x_manhwa } });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["library"] }),
     onError: (e: Error) => toast.error(e.message),
@@ -543,6 +569,7 @@ function Admin() {
       is_new: m.is_new,
       is_completed: m.is_completed,
       is_paused: m.is_paused,
+      is_x_manhwa: m.is_x_manhwa,
       chapters: loaded.map((c) => ({ urls: c.urls ?? [] })),
     });
   };
@@ -873,6 +900,7 @@ function Admin() {
             }}
             onToggleCompleted={(m) => toggleCompleted.mutate(m)}
             onTogglePaused={(m) => togglePaused.mutate(m)}
+            onToggleX={(m) => toggleX.mutate(m)}
           />
         </SectionPanel>
       ))}
@@ -945,6 +973,15 @@ function Admin() {
                   onChange={(e) => setForm({ ...form, is_paused: e.target.checked })}
                 />
                 <span className="text-muted-foreground">En pause (exclu des mises à jour)</span>
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[var(--mv-gold)]"
+                  checked={form.is_x_manhwa}
+                  onChange={(e) => setForm({ ...form, is_x_manhwa: e.target.checked })}
+                />
+                <span className="text-muted-foreground">Afficher dans X-Manhwa</span>
               </label>
 
               <label className="text-sm">

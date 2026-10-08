@@ -1,0 +1,1 @@
+X-Manhwa membership is stored as a library classification flag because admins select titles individually and the premium page derives its catalog from that selection.
