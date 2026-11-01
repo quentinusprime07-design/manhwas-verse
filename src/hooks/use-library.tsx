@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
+import { hasPremiumAccess } from "@/lib/premium";
 
 export type Manga = {
   id: string;
@@ -25,8 +26,9 @@ export type Manga = {
  * de leur contenu (plusieurs dizaines de Mo sinon).
  */
 export function useLibrary() {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["library"],
+    queryKey: ["library", user?.id],
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -165,10 +167,7 @@ export function useProfile() {
 export function useIsPremium() {
   const { isAdmin } = useAuth();
   const { data: profile } = useProfile();
-  if (isAdmin) return true;
-  if (!profile?.is_premium) return false;
-  if (profile.premium_until && new Date(profile.premium_until).getTime() < Date.now()) return false;
-  return true;
+  return hasPremiumAccess(profile, isAdmin);
 }
 
 export function useUpdateProfile() {

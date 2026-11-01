@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, X, Crown, Lock } from "lucide-react";
 import { useLibrary, useSaveProgress, useHistory, useMangaChapters, useIsPremium } from "@/hooks/use-library";
@@ -7,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { countdownLabel, freeAt, isChapterLocked } from "@/lib/premium";
 
 export const Route = createFileRoute("/manga/$slug/$chapter")({
+  head: ({ params }) => pageHead(`${params.slug.replace(/-/g, " ")} · Chapitre ${params.chapter}`, "Lis ce chapitre dans le lecteur ManhwaVerse."),
   component: Reader,
 });
 

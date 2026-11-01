@@ -5,6 +5,18 @@
 export const PREMIUM_DAYS = 2;
 const WINDOW_MS = PREMIUM_DAYS * 24 * 60 * 60 * 1000;
 
+/** Shared access rule for the menu and the X-Manhwa collection. */
+export function hasPremiumAccess(
+  profile: { is_premium: boolean; premium_until?: string | null } | null | undefined,
+  isAdmin: boolean,
+  now = Date.now(),
+): boolean {
+  if (isAdmin) return true;
+  if (!profile?.is_premium) return false;
+  if (!profile.premium_until) return true;
+  return new Date(profile.premium_until).getTime() > now;
+}
+
 type PremiumManga = {
   chapter_count?: number | null;
   last_chapter_at?: string | null;

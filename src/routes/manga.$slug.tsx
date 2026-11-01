@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import { Heart, Lock } from "lucide-react";
 import { isChapterLocked } from "@/lib/premium";
 import { useLibrary, useFavorites, useToggleFavorite, useMangaChapters, useIsPremium } from "@/hooks/use-library";
@@ -8,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { MangaReviews } from "@/components/MangaReviews";
 
 export const Route = createFileRoute("/manga/$slug")({
+  head: ({ params }) => pageHead(params.slug.replace(/-/g, " "), "Retrouve les chapitres et les avis de ce manhwa sur ManhwaVerse."),
   component: MangaPage,
 });
 
