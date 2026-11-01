@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Pencil, Trash2, X, Upload, DownloadCloud } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ import { genres, slugify } from "@/lib/mv";
 
 
 export const Route = createFileRoute("/admin")({
+  head: () => pageHead("Administration", "Gestion du catalogue, des mises à jour et des membres ManhwaVerse."),
   component: Admin,
 });
 

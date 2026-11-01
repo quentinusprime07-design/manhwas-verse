@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import { MangaCard } from "@/components/MangaCard";
 import { useAuth } from "@/hooks/use-auth";
 import { useFavorites, useLibrary } from "@/hooks/use-library";
 
 export const Route = createFileRoute("/favoris")({
+  head: () => pageHead("Mes favoris", "Retrouve tes manhwas favoris sur ManhwaVerse."),
   component: Favoris,
 });
 

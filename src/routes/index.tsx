@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import { useEffect, useMemo, useState } from "react";
 import { Search, ArrowLeft } from "lucide-react";
 import { MangaCard } from "@/components/MangaCard";
@@ -12,6 +13,7 @@ import { slugify } from "@/lib/mv";
 import { coverUrl } from "@/lib/cover";
 
 export const Route = createFileRoute("/")({
+  head: () => pageHead("Accueil", "Découvre les manhwas et les derniers chapitres ajoutés à ManhwaVerse."),
   validateSearch: (s: Record<string, unknown>): { q?: string } => ({
     q: typeof s.q === "string" && s.q.trim() ? s.q : undefined,
   }),

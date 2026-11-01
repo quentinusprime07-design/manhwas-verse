@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Pencil, Check, X, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -12,6 +13,7 @@ import {
 } from "@/hooks/use-library";
 
 export const Route = createFileRoute("/profil")({
+  head: () => pageHead("Mon profil", "Ton profil, ton abonnement et tes statistiques de lecture ManhwaVerse."),
   component: Profil,
 });
 

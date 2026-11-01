@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import { useAuth } from "@/hooks/use-auth";
 import { useHistory, useLibrary } from "@/hooks/use-library";
 import { cardColors, slugify } from "@/lib/mv";
 
 export const Route = createFileRoute("/historique")({
+  head: () => pageHead("Historique de lecture", "Reprends tes chapitres et retrouve ton historique ManhwaVerse."),
   component: Historique,
 });
 

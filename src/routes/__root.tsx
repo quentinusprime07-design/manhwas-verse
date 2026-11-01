@@ -67,8 +67,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:title", content: "ManhwaVerse — Lis tes manhwas préférés" },
       { property: "og:description", content: "ManhwaVerse : lecteur de manhwas avec favoris, historique et bibliothèque organisée par genres." },
       { name: "twitter:description", content: "ManhwaVerse : lecteur de manhwas avec favoris, historique et bibliothèque organisée par genres." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/a304f40a-6100-433b-a9c5-1890a81c668f/id-preview-9aa0e881--6ca5e46e-737a-49d0-b484-9cafbfad7e16.lovable.app-1783519896476.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/a304f40a-6100-433b-a9c5-1890a81c668f/id-preview-9aa0e881--6ca5e46e-737a-49d0-b484-9cafbfad7e16.lovable.app-1783519896476.png" },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
     ],
