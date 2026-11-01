@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { SearchDialog } from "@/components/SearchDialog";
-import { useProfile } from "@/hooks/use-library";
+import { useIsPremium } from "@/hooks/use-library";
 
 function NavLink({
   to,
@@ -80,7 +80,7 @@ function NavLink({
 
 export function Navbar() {
   const { user, isAdmin, signOut } = useAuth();
-  const { data: profile } = useProfile();
+  const isPremium = useIsPremium();
   const { theme, toggle } = useTheme();
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -120,7 +120,7 @@ export function Navbar() {
       { to: "/profil", label: "Profil", icon: UserIcon }
     );
   }
-  if (isAdmin || profile?.is_premium) {
+  if (user && isPremium) {
     items.push({ to: "/x-manhwa", label: "X-Manhwa", icon: Crown });
   }
   if (isAdmin) {

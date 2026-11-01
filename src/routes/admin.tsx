@@ -113,15 +113,15 @@ function MangaTable({
     return <p className="p-4 text-center text-sm text-muted-foreground">{emptyText}</p>;
   }
   return (
-    <div className="overflow-hidden rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
         <thead className="bg-muted/30 text-left">
           <tr>
             <th className="p-3 w-16">Cover</th>
             <th className="p-3">Titre</th>
             <th className="p-3 w-24" title="Ne sera pas mis à jour automatiquement">Terminé</th>
-            <th className="p-3 w-24" title="Exclu des mises à jour (reprise plus tard)">En pause</th>
             <th className="p-3 w-24" title="Visible dans l’espace premium X-Manhwa">X-Manhwa</th>
+            <th className="p-3 w-24" title="Exclu des mises à jour (reprise plus tard)">En pause</th>
             <th className="p-3">Genre</th>
             <th className="p-3">Chap.</th>
             <th className="p-3">★</th>
