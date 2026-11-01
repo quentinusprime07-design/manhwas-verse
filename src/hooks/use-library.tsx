@@ -27,8 +27,9 @@ export type Manga = {
  */
 export function useLibrary() {
   const { user } = useAuth();
+  const premium = useIsPremium();
   return useQuery({
-    queryKey: ["library", user?.id],
+    queryKey: ["library", user?.id, premium],
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -36,7 +37,9 @@ export function useLibrary() {
         .select("*")
         .order("updated_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as unknown as Manga[];
+      const all = (data ?? []) as unknown as Manga[];
+      // Les X-Manhwa sont invisibles pour les non-premium (accueil, recherche, favoris…).
+      return premium ? all : all.filter((m) => !m.is_x_manhwa);
     },
   });
 }
