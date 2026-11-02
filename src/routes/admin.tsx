@@ -13,6 +13,7 @@ import { getSchedule, saveSchedule, listRuns, recordRun } from "@/lib/schedule.f
 
 import { CatalogBrowser } from "@/components/CatalogBrowser";
 import { PremiumUsers } from "@/components/PremiumUsers";
+import { LibraryExport } from "@/components/LibraryExport";
 import { CoverMirror } from "@/components/CoverMirror";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -832,6 +833,7 @@ function Admin() {
       </div>
 
       <PremiumUsers />
+      <LibraryExport />
       <CoverMirror />
 
       {bulkUpd && (
