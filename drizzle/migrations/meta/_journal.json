@@ -36,6 +36,13 @@
       "when": 1793608331795,
       "tag": "0004_split_library_read_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793692094832,
+      "tag": "0005_auto_update_v2",
+      "breakpoints": true
     }
   ]
 }
