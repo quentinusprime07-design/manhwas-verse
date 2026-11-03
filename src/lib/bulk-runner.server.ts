@@ -110,18 +110,19 @@ export async function stepCatalogUpdate(opts: { force?: boolean } = {}) {
     .maybeSingle();
 
   if (!run) {
-    const isHour = new Date().getUTCHours() === (schedule?.hour_utc ?? 3);
+    const interval = schedule?.interval_hours ?? 24;
     if (!opts.force) {
       if (!schedule?.enabled) return { skipped: "disabled" as const };
-      if (!isHour) return { skipped: "not-scheduled-hour" as const };
-      // Une seule exécution planifiée par jour
+      // Mode quotidien : on attend l'heure choisie. Sinon : toutes les N heures.
+      if (interval >= 24 && new Date().getUTCHours() !== (schedule?.hour_utc ?? 3))
+        return { skipped: "not-scheduled-hour" as const };
       const { data: recent } = await supabaseAdmin
         .from("update_runs")
         .select("id")
         .eq("trigger", "scheduled")
-        .gte("started_at", new Date(Date.now() - 20 * 3600_000).toISOString())
+        .gte("started_at", new Date(Date.now() - (interval - 0.5) * 3600_000).toISOString())
         .limit(1);
-      if (recent?.length) return { skipped: "already-ran-today" as const };
+      if (recent?.length) return { skipped: "too-soon" as const };
     }
 
     const includeCompleted = schedule?.include_completed ?? false;
@@ -162,7 +163,9 @@ export async function stepCatalogUpdate(opts: { force?: boolean } = {}) {
   const succeeded = (run.succeeded ?? 0) + details.filter((d) => d.ok).length;
   const failed = (run.failed ?? 0) + details.filter((d) => !d.ok).length;
   const previous = ((run.details as unknown as RunDetail[]) ?? []).filter(Boolean);
-  const nextDetails = [...previous, ...details.filter((d) => !d.ok)].slice(0, 100);
+  const newChapters = (run.new_chapters ?? 0) + details.reduce((n, d) => n + (d.added ?? 0), 0);
+  // On garde les échecs et les titres qui ont reçu de nouveaux chapitres.
+  const nextDetails = [...previous, ...details.filter((d) => !d.ok || (d.added ?? 0) > 0)].slice(0, 200);
   const cursor = start + slice.length;
 
   await supabaseAdmin
@@ -171,6 +174,7 @@ export async function stepCatalogUpdate(opts: { force?: boolean } = {}) {
       succeeded,
       failed,
       cursor,
+      new_chapters: newChapters,
       details: nextDetails as unknown as never,
       updated_at: new Date().toISOString(),
     })
