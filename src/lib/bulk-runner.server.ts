@@ -1,11 +1,12 @@
-import { detectImportSource, getChapterRange } from "./import-sources.server";
+import { detectImportSource, getChapterRange, type ResolvedSource, type DetectedImport } from "./import-sources.server";
 
-export type RunDetail = { title: string; ok: boolean; chapters: number; error: string | null };
+export type RunDetail = { title: string; ok: boolean; chapters: number; added?: number; error: string | null };
 
 /** Nombre de titres traités par invocation du cron (évite les timeouts du runtime). */
 const BATCH_SIZE = 10;
 /** Une exécution restée « en cours » plus longtemps est considérée interrompue. */
 const STALE_MINUTES = 45;
+const SOURCES: ResolvedSource[] = ["anime-sama", "phenix-scans", "poseidon-scans", "raijin-scans"];
 
 async function runWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
   const results: R[] = new Array(items.length);
@@ -20,25 +21,59 @@ async function runWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Pr
   return results;
 }
 
-async function updateOne(row: { id: string; title: string }): Promise<RunDetail> {
+/** Essaie d'abord la source mémorisée, puis les autres sources en secours. */
+async function detectWithFallback(title: string, preferred: string | null): Promise<DetectedImport | null> {
+  const order = preferred && SOURCES.includes(preferred as ResolvedSource)
+    ? [preferred as ResolvedSource, ...SOURCES.filter((s) => s !== preferred)]
+    : null;
+  if (!order) return detectImportSource(title, "auto");
+  for (const s of order) {
+    try {
+      const d = await detectImportSource(title, s);
+      if (d?.count) return d;
+    } catch {
+      /* source bloquée : on passe à la suivante */
+    }
+  }
+  return null;
+}
+
+/**
+ * Mise à jour incrémentale : ne télécharge que les chapitres absents,
+ * puis les ajoute à la suite des chapitres existants.
+ */
+export async function updateOne(row: { id: string; title: string }): Promise<RunDetail> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   try {
-    const detected = await detectImportSource(row.title, "auto");
-    if (!detected?.count) return { title: row.title, ok: false, chapters: 0, error: "Aucun scan trouvé" };
-    const all: Array<{ urls: string[] }> = [];
+    const { data: lib } = await supabaseAdmin
+      .from("library")
+      .select("chapters, update_source")
+      .eq("id", row.id)
+      .maybeSingle();
+    const existing = (((lib?.chapters as unknown as Array<{ urls: string[] }>) ?? []) || []).filter(Boolean);
+    const detected = await detectWithFallback(row.title, lib?.update_source ?? null);
+    const now = new Date().toISOString();
+    if (!detected?.count) {
+      await supabaseAdmin.from("library").update({ last_checked_at: now }).eq("id", row.id);
+      return { title: row.title, ok: false, chapters: existing.length, error: "Aucune source n'a répondu" };
+    }
+    // Si la source a moins de chapitres qu'on en a déjà (changement de source), on ne touche à rien.
+    const from = existing.length + 1;
+    const added: Array<{ urls: string[] }> = [];
     const STEP = 20;
-    for (let start = 1; start <= detected.count; start += STEP) {
+    for (let start = from; start <= detected.count; start += STEP) {
       const end = Math.min(start + STEP - 1, detected.count);
       const { chapters } = await getChapterRange(detected.title, detected.source, start, end);
-      for (const c of chapters) if (c.urls.length) all.push({ urls: c.urls });
+      for (const c of chapters) if (c.urls.length) added.push({ urls: c.urls });
     }
-    if (!all.length) return { title: row.title, ok: false, chapters: 0, error: "Aucune page trouvée" };
-    const { error: upErr } = await supabaseAdmin
-      .from("library")
-      .update({ chapters: all as unknown as never, updated_at: new Date().toISOString() })
-      .eq("id", row.id);
-    if (upErr) return { title: row.title, ok: false, chapters: 0, error: "Échec de l'enregistrement" };
-    return { title: row.title, ok: true, chapters: all.length, error: null };
+    const patch: Record<string, unknown> = { last_checked_at: now, update_source: detected.source };
+    if (added.length) {
+      patch["chapters"] = [...existing, ...added];
+      patch["updated_at"] = now;
+    }
+    const { error: upErr } = await supabaseAdmin.from("library").update(patch as never).eq("id", row.id);
+    if (upErr) return { title: row.title, ok: false, chapters: existing.length, error: "Échec de l'enregistrement" };
+    return { title: row.title, ok: true, chapters: existing.length + added.length, added: added.length, error: null };
   } catch (e) {
     return { title: row.title, ok: false, chapters: 0, error: (e as Error).message };
   }
@@ -62,7 +97,7 @@ export async function stepCatalogUpdate(opts: { force?: boolean } = {}) {
 
   const { data: schedule } = await supabaseAdmin
     .from("update_schedule")
-    .select("enabled, hour_utc, include_completed")
+    .select("enabled, hour_utc, include_completed, interval_hours")
     .eq("id", true)
     .maybeSingle();
 
@@ -75,18 +110,19 @@ export async function stepCatalogUpdate(opts: { force?: boolean } = {}) {
     .maybeSingle();
 
   if (!run) {
-    const isHour = new Date().getUTCHours() === (schedule?.hour_utc ?? 3);
+    const interval = schedule?.interval_hours ?? 24;
     if (!opts.force) {
       if (!schedule?.enabled) return { skipped: "disabled" as const };
-      if (!isHour) return { skipped: "not-scheduled-hour" as const };
-      // Une seule exécution planifiée par jour
+      // Mode quotidien : on attend l'heure choisie. Sinon : toutes les N heures.
+      if (interval >= 24 && new Date().getUTCHours() !== (schedule?.hour_utc ?? 3))
+        return { skipped: "not-scheduled-hour" as const };
       const { data: recent } = await supabaseAdmin
         .from("update_runs")
         .select("id")
         .eq("trigger", "scheduled")
-        .gte("started_at", new Date(Date.now() - 20 * 3600_000).toISOString())
+        .gte("started_at", new Date(Date.now() - (interval - 0.5) * 3600_000).toISOString())
         .limit(1);
-      if (recent?.length) return { skipped: "already-ran-today" as const };
+      if (recent?.length) return { skipped: "too-soon" as const };
     }
 
     const includeCompleted = schedule?.include_completed ?? false;
@@ -127,7 +163,9 @@ export async function stepCatalogUpdate(opts: { force?: boolean } = {}) {
   const succeeded = (run.succeeded ?? 0) + details.filter((d) => d.ok).length;
   const failed = (run.failed ?? 0) + details.filter((d) => !d.ok).length;
   const previous = ((run.details as unknown as RunDetail[]) ?? []).filter(Boolean);
-  const nextDetails = [...previous, ...details.filter((d) => !d.ok)].slice(0, 100);
+  const newChapters = (run.new_chapters ?? 0) + details.reduce((n, d) => n + (d.added ?? 0), 0);
+  // On garde les échecs et les titres qui ont reçu de nouveaux chapitres.
+  const nextDetails = [...previous, ...details.filter((d) => !d.ok || (d.added ?? 0) > 0)].slice(0, 200);
   const cursor = start + slice.length;
 
   await supabaseAdmin
@@ -136,6 +174,7 @@ export async function stepCatalogUpdate(opts: { force?: boolean } = {}) {
       succeeded,
       failed,
       cursor,
+      new_chapters: newChapters,
       details: nextDetails as unknown as never,
       updated_at: new Date().toISOString(),
     })
@@ -186,10 +225,15 @@ async function notifyAdmins(run: {
       .slice(0, 20)
       .map((d) => `<li>${d.title} — ${d.error ?? "échec"}</li>`)
       .join("");
+    const news = (((run.details as RunDetail[]) ?? []) || [])
+      .filter((d) => d && d.ok && (d.added ?? 0) > 0)
+      .map((d) => `<li>${d.title} : +${d.added} chapitre(s)</li>`)
+      .join("");
 
     const html = `
       <h2>Mise à jour ${run.trigger === "scheduled" ? "automatique" : "manuelle"} terminée</h2>
       <p><strong>${run.succeeded}</strong> réussite(s) sur <strong>${run.total}</strong> · ${run.failed} échec(s)</p>
+      ${news ? `<h3>Nouveaux chapitres</h3><ul>${news}</ul>` : "<p>Aucun nouveau chapitre.</p>"}
       ${failures ? `<h3>Échecs</h3><ul>${failures}</ul>` : "<p>Aucun échec 🎉</p>"}
     `;
 

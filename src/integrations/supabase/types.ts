@@ -82,8 +82,10 @@ export type Database = {
           is_paused: boolean
           is_x_manhwa: boolean
           last_chapter_at: string
+          last_checked_at: string | null
           stars: number
           title: string
+          update_source: string | null
           updated_at: string
         }
         Insert: {
@@ -99,8 +101,10 @@ export type Database = {
           is_paused?: boolean
           is_x_manhwa?: boolean
           last_chapter_at?: string
+          last_checked_at?: string | null
           stars?: number
           title: string
+          update_source?: string | null
           updated_at?: string
         }
         Update: {
@@ -116,8 +120,10 @@ export type Database = {
           is_paused?: boolean
           is_x_manhwa?: boolean
           last_chapter_at?: string
+          last_checked_at?: string | null
           stars?: number
           title?: string
+          update_source?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -254,6 +260,7 @@ export type Database = {
           finished_at: string | null
           id: string
           include_completed: boolean
+          new_chapters: number
           notified: boolean
           started_at: string
           status: string
@@ -271,6 +278,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           include_completed?: boolean
+          new_chapters?: number
           notified?: boolean
           started_at?: string
           status?: string
@@ -288,6 +296,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           include_completed?: boolean
+          new_chapters?: number
           notified?: boolean
           started_at?: string
           status?: string
@@ -306,6 +315,7 @@ export type Database = {
           hour_utc: number
           id: boolean
           include_completed: boolean
+          interval_hours: number
           updated_at: string
         }
         Insert: {
@@ -314,6 +324,7 @@ export type Database = {
           hour_utc?: number
           id?: boolean
           include_completed?: boolean
+          interval_hours?: number
           updated_at?: string
         }
         Update: {
@@ -322,6 +333,7 @@ export type Database = {
           hour_utc?: number
           id?: boolean
           include_completed?: boolean
+          interval_hours?: number
           updated_at?: string
         }
         Relationships: []
