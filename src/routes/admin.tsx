@@ -9,7 +9,7 @@ import { useLibrary, type Manga } from "@/hooks/use-library";
 import { upsertManga, deleteManga, setMangaCompleted, setMangaPaused, setMangaX } from "@/lib/admin.functions";
 import { detectChapterCount, probeChapterRange } from "@/lib/import.functions";
 import { listPhenixManga, updateMangaBatch, previewMigrationBatch } from "@/lib/bulk-import.functions";
-import { getSchedule, saveSchedule, listRuns, recordRun } from "@/lib/schedule.functions";
+import { getSchedule, saveSchedule, listRuns, recordRun, runUpdateStep } from "@/lib/schedule.functions";
 
 import { CatalogBrowser } from "@/components/CatalogBrowser";
 import { PremiumUsers } from "@/components/PremiumUsers";
@@ -248,16 +248,30 @@ function Admin() {
   const [othersOpen, setOthersOpen] = useState(true);
   const schedule = useQuery({ queryKey: ["update-schedule"], queryFn: () => getSchedule() });
   const runs = useQuery({ queryKey: ["update-runs"], queryFn: () => listRuns() });
-  const [sched, setSched] = useState<{ enabled: boolean; hour_utc: number; include_completed: boolean } | null>(null);
-  const schedState = sched ?? schedule.data ?? { enabled: false, hour_utc: 3, include_completed: false };
+  const [sched, setSched] = useState<{ enabled: boolean; hour_utc: number; include_completed: boolean; interval_hours: 6 | 12 | 24 } | null>(null);
+  const schedState = sched ?? (schedule.data as typeof sched) ?? { enabled: false, hour_utc: 3, include_completed: false, interval_hours: 24 };
   const saveSched = useMutation({
-    mutationFn: async (s: { enabled: boolean; hour_utc: number; include_completed: boolean }) => {
+    mutationFn: async (s: { enabled: boolean; hour_utc: number; include_completed: boolean; interval_hours: 6 | 12 | 24 }) => {
       await saveSchedule({ data: s });
     },
     onSuccess: () => {
       toast.success("Planification enregistrée");
       qc.invalidateQueries({ queryKey: ["update-schedule"] });
     },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const [openRun, setOpenRun] = useState<string | null>(null);
+  const runNow = useMutation({
+    mutationFn: async () => {
+      // Avance l'exécution lot par lot jusqu'à la fin, onglet ouvert.
+      for (let i = 0; i < 100; i++) {
+        const r = await runUpdateStep();
+        qc.invalidateQueries({ queryKey: ["update-runs"] });
+        if (r["finished"] || r["skipped"]) return r;
+      }
+      return {};
+    },
+    onSuccess: () => toast.success("Mise à jour terminée"),
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -759,13 +773,26 @@ function Admin() {
                     checked={schedState.enabled}
                     onChange={(e) => setSched({ ...schedState, enabled: e.target.checked })}
                   />
-                  Activer la planification quotidienne
+                  Activer la mise à jour automatique
                 </label>
                 <label className="flex items-center gap-2">
+                  <span className="text-muted-foreground">Fréquence</span>
+                  <select
+                    className="rounded-md border border-border bg-background px-2 py-1"
+                    value={schedState.interval_hours}
+                    onChange={(e) => setSched({ ...schedState, interval_hours: Number(e.target.value) as 6 | 12 | 24 })}
+                  >
+                    <option value={6}>Toutes les 6 h</option>
+                    <option value={12}>Toutes les 12 h</option>
+                    <option value={24}>Une fois par jour</option>
+                  </select>
+                </label>
+                <label className={`flex items-center gap-2 ${schedState.interval_hours < 24 ? "opacity-50" : ""}`}>
                   <span className="text-muted-foreground">Heure (UTC)</span>
                   <select
                     className="rounded-md border border-border bg-background px-2 py-1"
                     value={schedState.hour_utc}
+                    disabled={schedState.interval_hours < 24}
                     onChange={(e) => setSched({ ...schedState, hour_utc: Number(e.target.value) })}
                   >
                     {Array.from({ length: 24 }, (_, h) => (
@@ -787,6 +814,12 @@ function Admin() {
                 <Button size="sm" onClick={() => saveSched.mutate(schedState)} disabled={saveSched.isPending}>
                   Enregistrer
                 </Button>
+                <Button size="sm" variant="secondary" className="ml-2" onClick={() => runNow.mutate()} disabled={runNow.isPending}>
+                  {runNow.isPending ? "Mise à jour en cours…" : "Lancer maintenant"}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Seuls les nouveaux chapitres sont téléchargés. Si un site bloque, les autres sources sont essayées.
+                </p>
               </div>
             </div>
 
@@ -797,14 +830,31 @@ function Admin() {
               ) : (
                 <ul className="max-h-48 space-y-1 overflow-auto text-xs">
                   {runs.data.map((r) => (
-                    <li key={r.id} className="flex justify-between gap-2 rounded bg-surface-2 px-2 py-1">
-                      <span className="truncate">
-                        {new Date(r.started_at).toLocaleString("fr-FR")} ·{" "}
-                        {r.trigger === "scheduled" ? "auto" : "manuel"}
-                      </span>
-                      <span className={r.failed ? "text-amber-500" : "text-emerald-500"}>
-                        {r.succeeded}/{r.total} ok
-                      </span>
+                    <li key={r.id} className="rounded bg-surface-2 px-2 py-1">
+                      <button
+                        type="button"
+                        className="flex w-full justify-between gap-2 text-left"
+                        onClick={() => setOpenRun(openRun === r.id ? null : r.id)}
+                      >
+                        <span className="truncate">
+                          {new Date(r.started_at).toLocaleString("fr-FR")} ·{" "}
+                          {r.trigger === "scheduled" ? "auto" : "manuel"}
+                          {r.status === "running" ? ` · en cours ${r.cursor}/${r.total}` : ""}
+                        </span>
+                        <span className={r.failed ? "text-amber-500" : "text-emerald-500"}>
+                          +{r.new_chapters ?? 0} ch. · {r.succeeded}/{r.total} ok
+                        </span>
+                      </button>
+                      {openRun === r.id && (
+                        <ul className="mt-1 space-y-0.5 border-t border-border pt-1">
+                          {(r.details ?? []).length === 0 && <li className="text-muted-foreground">Rien de nouveau.</li>}
+                          {(r.details ?? []).map((d, i) => (
+                            <li key={i} className={d.ok ? "text-emerald-500" : "text-amber-500"}>
+                              {d.title} — {d.ok ? `+${d.added ?? 0} chapitre(s)` : d.error ?? "échec"}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </li>
                   ))}
                 </ul>

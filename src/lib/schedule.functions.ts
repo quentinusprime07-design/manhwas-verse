@@ -68,7 +68,7 @@ export const listRuns = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
       .from("update_runs")
-      .select("id, trigger, status, total, succeeded, failed, include_completed, started_at, finished_at, new_chapters, details")
+      .select("id, trigger, status, total, succeeded, failed, cursor, include_completed, started_at, finished_at, new_chapters, details")
       .order("started_at", { ascending: false })
       .limit(15);
     return (data ?? []) as UpdateRun[];
