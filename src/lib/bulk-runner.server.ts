@@ -97,7 +97,7 @@ export async function stepCatalogUpdate(opts: { force?: boolean } = {}) {
 
   const { data: schedule } = await supabaseAdmin
     .from("update_schedule")
-    .select("enabled, hour_utc, include_completed")
+    .select("enabled, hour_utc, include_completed, interval_hours")
     .eq("id", true)
     .maybeSingle();
 
