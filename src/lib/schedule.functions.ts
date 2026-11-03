@@ -110,7 +110,7 @@ export const runUpdateStep = createServerFn({ method: "POST" })
     await assertImportAdmin(context.userId);
     const { stepCatalogUpdate } = await import("./bulk-runner.server");
     const r = await stepCatalogUpdate({ force: true });
-    return JSON.parse(JSON.stringify(r)) as Record<string, unknown>;
+    return { finished: "finished" in r, skipped: "skipped" in r ? String(r.skipped) : null };
   });
 
 /** Met à jour un seul manhwa (ajoute uniquement les nouveaux chapitres). */

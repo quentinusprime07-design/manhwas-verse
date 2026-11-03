@@ -249,7 +249,7 @@ function Admin() {
   const schedule = useQuery({ queryKey: ["update-schedule"], queryFn: () => getSchedule() });
   const runs = useQuery({ queryKey: ["update-runs"], queryFn: () => listRuns() });
   const [sched, setSched] = useState<{ enabled: boolean; hour_utc: number; include_completed: boolean; interval_hours: 6 | 12 | 24 } | null>(null);
-  const schedState = sched ?? (schedule.data as typeof sched) ?? { enabled: false, hour_utc: 3, include_completed: false, interval_hours: 24 };
+  const schedState = sched ?? (schedule.data as NonNullable<typeof sched> | undefined) ?? { enabled: false, hour_utc: 3, include_completed: false, interval_hours: 24 };
   const saveSched = useMutation({
     mutationFn: async (s: { enabled: boolean; hour_utc: number; include_completed: boolean; interval_hours: 6 | 12 | 24 }) => {
       await saveSchedule({ data: s });
@@ -267,7 +267,7 @@ function Admin() {
       for (let i = 0; i < 100; i++) {
         const r = await runUpdateStep();
         qc.invalidateQueries({ queryKey: ["update-runs"] });
-        if (r["finished"] || r["skipped"]) return r;
+        if (r.finished || r.skipped) return r;
       }
       return {};
     },
