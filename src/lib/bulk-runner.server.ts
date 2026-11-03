@@ -225,10 +225,15 @@ async function notifyAdmins(run: {
       .slice(0, 20)
       .map((d) => `<li>${d.title} — ${d.error ?? "échec"}</li>`)
       .join("");
+    const news = (((run.details as RunDetail[]) ?? []) || [])
+      .filter((d) => d && d.ok && (d.added ?? 0) > 0)
+      .map((d) => `<li>${d.title} : +${d.added} chapitre(s)</li>`)
+      .join("");
 
     const html = `
       <h2>Mise à jour ${run.trigger === "scheduled" ? "automatique" : "manuelle"} terminée</h2>
       <p><strong>${run.succeeded}</strong> réussite(s) sur <strong>${run.total}</strong> · ${run.failed} échec(s)</p>
+      ${news ? `<h3>Nouveaux chapitres</h3><ul>${news}</ul>` : "<p>Aucun nouveau chapitre.</p>"}
       ${failures ? `<h3>Échecs</h3><ul>${failures}</ul>` : "<p>Aucun échec 🎉</p>"}
     `;
 
