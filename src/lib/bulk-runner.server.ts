@@ -1,11 +1,12 @@
-import { detectImportSource, getChapterRange } from "./import-sources.server";
+import { detectImportSource, getChapterRange, type ResolvedSource, type DetectedImport } from "./import-sources.server";
 
-export type RunDetail = { title: string; ok: boolean; chapters: number; error: string | null };
+export type RunDetail = { title: string; ok: boolean; chapters: number; added?: number; error: string | null };
 
 /** Nombre de titres traités par invocation du cron (évite les timeouts du runtime). */
 const BATCH_SIZE = 10;
 /** Une exécution restée « en cours » plus longtemps est considérée interrompue. */
 const STALE_MINUTES = 45;
+const SOURCES: ResolvedSource[] = ["anime-sama", "phenix-scans", "poseidon-scans", "raijin-scans"];
 
 async function runWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
   const results: R[] = new Array(items.length);
@@ -20,25 +21,59 @@ async function runWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Pr
   return results;
 }
 
-async function updateOne(row: { id: string; title: string }): Promise<RunDetail> {
+/** Essaie d'abord la source mémorisée, puis les autres sources en secours. */
+async function detectWithFallback(title: string, preferred: string | null): Promise<DetectedImport | null> {
+  const order = preferred && SOURCES.includes(preferred as ResolvedSource)
+    ? [preferred as ResolvedSource, ...SOURCES.filter((s) => s !== preferred)]
+    : null;
+  if (!order) return detectImportSource(title, "auto");
+  for (const s of order) {
+    try {
+      const d = await detectImportSource(title, s);
+      if (d?.count) return d;
+    } catch {
+      /* source bloquée : on passe à la suivante */
+    }
+  }
+  return null;
+}
+
+/**
+ * Mise à jour incrémentale : ne télécharge que les chapitres absents,
+ * puis les ajoute à la suite des chapitres existants.
+ */
+export async function updateOne(row: { id: string; title: string }): Promise<RunDetail> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   try {
-    const detected = await detectImportSource(row.title, "auto");
-    if (!detected?.count) return { title: row.title, ok: false, chapters: 0, error: "Aucun scan trouvé" };
-    const all: Array<{ urls: string[] }> = [];
+    const { data: lib } = await supabaseAdmin
+      .from("library")
+      .select("chapters, update_source")
+      .eq("id", row.id)
+      .maybeSingle();
+    const existing = (((lib?.chapters as unknown as Array<{ urls: string[] }>) ?? []) || []).filter(Boolean);
+    const detected = await detectWithFallback(row.title, lib?.update_source ?? null);
+    const now = new Date().toISOString();
+    if (!detected?.count) {
+      await supabaseAdmin.from("library").update({ last_checked_at: now }).eq("id", row.id);
+      return { title: row.title, ok: false, chapters: existing.length, error: "Aucune source n'a répondu" };
+    }
+    // Si la source a moins de chapitres qu'on en a déjà (changement de source), on ne touche à rien.
+    const from = existing.length + 1;
+    const added: Array<{ urls: string[] }> = [];
     const STEP = 20;
-    for (let start = 1; start <= detected.count; start += STEP) {
+    for (let start = from; start <= detected.count; start += STEP) {
       const end = Math.min(start + STEP - 1, detected.count);
       const { chapters } = await getChapterRange(detected.title, detected.source, start, end);
-      for (const c of chapters) if (c.urls.length) all.push({ urls: c.urls });
+      for (const c of chapters) if (c.urls.length) added.push({ urls: c.urls });
     }
-    if (!all.length) return { title: row.title, ok: false, chapters: 0, error: "Aucune page trouvée" };
-    const { error: upErr } = await supabaseAdmin
-      .from("library")
-      .update({ chapters: all as unknown as never, updated_at: new Date().toISOString() })
-      .eq("id", row.id);
-    if (upErr) return { title: row.title, ok: false, chapters: 0, error: "Échec de l'enregistrement" };
-    return { title: row.title, ok: true, chapters: all.length, error: null };
+    const patch: Record<string, unknown> = { last_checked_at: now, update_source: detected.source };
+    if (added.length) {
+      patch["chapters"] = [...existing, ...added];
+      patch["updated_at"] = now;
+    }
+    const { error: upErr } = await supabaseAdmin.from("library").update(patch as never).eq("id", row.id);
+    if (upErr) return { title: row.title, ok: false, chapters: existing.length, error: "Échec de l'enregistrement" };
+    return { title: row.title, ok: true, chapters: existing.length + added.length, added: added.length, error: null };
   } catch (e) {
     return { title: row.title, ok: false, chapters: 0, error: (e as Error).message };
   }
