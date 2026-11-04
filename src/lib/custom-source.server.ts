@@ -78,11 +78,12 @@ export function parseSeries(html: string, base: string): CustomEntry[] {
     };
     if (!entry.cover && img) {
       const src = imgSrc(img);
-      if (src && !/data:image/.test(src)) entry.cover = new URL(src, base).href;
+      if (src && !/data:image/.test(src))
+        entry.cover = new URL(src, base).href.replace(/-\d{2,4}x\d{2,4}(\.\w+)$/, "$1");
       const alt = img.match(/alt=["']([^"']+)["']/i)?.[1];
       if (!entry.title && alt) entry.title = decode(alt);
     }
-    if (!entry.title && titleAttr) entry.title = decode(titleAttr);
+    if (titleAttr && (!entry.title || entry.title.length > decode(titleAttr).length)) entry.title = decode(titleAttr);
     if (!entry.title && text && text.length < 150) entry.title = text;
     map.set(slug, entry);
   }
@@ -155,11 +156,14 @@ export async function customChapters(seriesUrl: string): Promise<string[]> {
 export async function customPages(chapterUrl: string): Promise<string[]> {
   const base = normalizeBase(chapterUrl);
   const html = await getHtml(chapterUrl);
-  const zone =
-    html.match(/class=["'][^"']*reading-content[^"']*["'][\s\S]*?(?=<div[^>]+class=["'][^"']*(?:entry-header footer|nav-links|comments))/i)?.[0] ??
-    html;
+  const tags = Array.from(html.matchAll(/<img[^>]*>/gi)).map((m) => m[0]);
+  const madara = tags.filter((t) => /wp-manga-chapter-img/i.test(t));
+  const zoneStart = html.search(/<div[^>]+class=["'][^"']*reading-content/i);
+  const zoneTags =
+    zoneStart >= 0 ? Array.from(html.slice(zoneStart).matchAll(/<img[^>]*>/gi)).map((m) => m[0]) : tags;
   const out: string[] = [];
-  for (const m of zone.matchAll(/<img[^>]*>/gi)) {
+  for (const tag of madara.length ? madara : zoneTags) {
+    const m = [tag];
     const src = imgSrc(m[0]);
     if (!src || /data:image|logo|avatar|icon|banner|gravatar/i.test(src)) continue;
     if (!/\.(jpe?g|png|webp|avif|gif)(\?|$)/i.test(src)) continue;
