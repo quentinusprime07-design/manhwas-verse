@@ -6,10 +6,22 @@ import { Input } from "@/components/ui/input";
 import { browseCatalog, importCatalogEntry } from "@/lib/catalog.functions";
 import { genres } from "@/lib/mv";
 import { useLibrary } from "@/hooks/use-library";
+import {
+  addCustomSource,
+  browseCustomSource,
+  deleteCustomSource,
+  getCustomChapters,
+  getCustomPages,
+  listCustomSources,
+  saveCustomEntry,
+} from "@/lib/custom-source.functions";
 
-type Source = "phenix-scans" | "poseidon-scans";
+type Builtin = "phenix-scans" | "poseidon-scans";
+/** Source intégrée ou `custom:<id>` pour un site ajouté par l'admin. */
+type Source = string;
+type Entry = { source: string; title: string; slug: string; cover: string; url: string; genres: string[] };
 
-const sourceLabels: Record<Source, string> = {
+const sourceLabels: Record<Builtin, string> = {
   "phenix-scans": "Phenix Scans",
   "poseidon-scans": "Poseidon Scans",
 };
@@ -61,9 +73,52 @@ export function CatalogBrowser() {
   const { data: lib = [] } = useLibrary();
   const existing = new Set(lib.map((m) => normTitle(m.title)));
 
+  const [addOpen, setAddOpen] = useState(false);
+  const [newUrl, setNewUrl] = useState("");
+  const [newName, setNewName] = useState("");
+  const customs = useQuery({ queryKey: ["custom-sources"], queryFn: () => listCustomSources() });
+  const isCustom = source.startsWith("custom:");
+  const customId = isCustom ? source.slice(7) : "";
+
+  const addSource = useMutation({
+    mutationFn: () => addCustomSource({ data: { url: newUrl, name: newName } }),
+    onSuccess: async (r) => {
+      toast.success(`Source « ${r.name} » ajoutée (${r.found} titres détectés)`);
+      setNewUrl("");
+      setNewName("");
+      setAddOpen(false);
+      const list = await qc.fetchQuery({ queryKey: ["custom-sources"], queryFn: () => listCustomSources() });
+      const created = list.find((c) => c.name === r.name);
+      if (created) {
+        setSource(`custom:${created.id}`);
+        setPage(1);
+      }
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const removeSource = useMutation({
+    mutationFn: () => deleteCustomSource({ data: { id: customId } }),
+    onSuccess: () => {
+      toast.success("Source supprimée");
+      setSource("phenix-scans");
+      qc.invalidateQueries({ queryKey: ["custom-sources"] });
+    },
+  });
+
   const catalog = useQuery({
     queryKey: ["catalog", source, page, search, filterGenre],
-    queryFn: () => browseCatalog({ data: { source, page, search, genre: filterGenre } }),
+    queryFn: async (): Promise<{ entries: Entry[]; totalPages: number; availableGenres: string[] }> => {
+      if (isCustom) {
+        const r = await browseCustomSource({ data: { id: customId, page, search } });
+        return {
+          entries: r.entries.map((e) => ({ ...e, source, genres: [] })),
+          totalPages: r.totalPages,
+          availableGenres: [],
+        };
+      }
+      return browseCatalog({ data: { source: source as Builtin, page, search, genre: filterGenre } });
+    },
     staleTime: 5 * 60 * 1000,
   });
 
@@ -94,9 +149,23 @@ export function CatalogBrowser() {
       for (const [i, e] of selected.entries()) {
         setProgress({ done: i, total: selected.length, title: e.title });
         try {
+          if (e.source.startsWith("custom:")) {
+            const chapUrls = await getCustomChapters({ data: { url: e.url } });
+            if (!chapUrls.length) throw new Error("aucun chapitre");
+            const chapters: Array<{ urls: string[] }> = [];
+            for (let k = 0; k < chapUrls.length; k += 6) {
+              setProgress({ done: i, total: selected.length, title: `${e.title} · ch. ${k + 1}/${chapUrls.length}` });
+              const pages = await getCustomPages({ data: { urls: chapUrls.slice(k, k + 6) } });
+              for (const p of pages) if (p.length) chapters.push({ urls: p });
+            }
+            if (!chapters.length) throw new Error("aucune page");
+            await saveCustomEntry({ data: { title: e.title, cover: e.cover, genre, chapters } });
+            ok++;
+            continue;
+          }
           await importCatalogEntry({
             data: {
-              source: e.source,
+              source: e.source as Builtin,
               slug: e.slug,
               title: e.title,
               cover: e.cover,
@@ -138,12 +207,30 @@ export function CatalogBrowser() {
           }}
           className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
         >
-          {(Object.keys(sourceLabels) as Source[]).map((s) => (
+          {(Object.keys(sourceLabels) as Builtin[]).map((s) => (
             <option key={s} value={s}>
               {sourceLabels[s]}
             </option>
           ))}
+          {(customs.data ?? []).map((c) => (
+            <option key={c.id} value={`custom:${c.id}`}>
+              {c.name}
+            </option>
+          ))}
         </select>
+        <Button size="sm" variant="outline" onClick={() => setAddOpen((v) => !v)}>
+          ➕ Ajouter une source
+        </Button>
+        {isCustom && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={removeSource.isPending}
+            onClick={() => confirm("Supprimer cette source ?") && removeSource.mutate()}
+          >
+            🗑️
+          </Button>
+        )}
         <Input
           placeholder="Filtrer par titre…"
           value={search}
@@ -202,6 +289,29 @@ export function CatalogBrowser() {
           Importer ({selected.length})
         </Button>
       </div>
+
+      {addOpen && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface-2 p-3">
+          <Input
+            placeholder="URL du site (ex : https://site-de-scans.com)"
+            value={newUrl}
+            onChange={(e) => setNewUrl(e.target.value)}
+            className="min-w-[260px] flex-1"
+          />
+          <Input
+            placeholder="Nom (optionnel)"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            className="max-w-[180px]"
+          />
+          <Button size="sm" disabled={!newUrl || addSource.isPending} onClick={() => addSource.mutate()}>
+            {addSource.isPending ? "Analyse du site…" : "Ajouter"}
+          </Button>
+          <p className="w-full text-[11px] text-muted-foreground">
+            Fonctionne avec la plupart des sites de scans (thème WordPress « Madara »). Les sites très protégés peuvent être refusés.
+          </p>
+        </div>
+      )}
 
       {progress && (
         <div className="mb-3">
