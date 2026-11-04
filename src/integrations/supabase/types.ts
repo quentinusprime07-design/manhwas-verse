@@ -32,6 +32,27 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_sources: {
+        Row: {
+          base_url: string
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          base_url: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          base_url?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       favorites: {
         Row: {
           created_at: string
