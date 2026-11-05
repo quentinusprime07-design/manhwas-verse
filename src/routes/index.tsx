@@ -24,7 +24,9 @@ const normalize = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 function Home() {
-  const { data: lib = [], isLoading } = useLibrary();
+  const { data: fullLib = [], isLoading } = useLibrary();
+  // Les X-Manhwa ont leur propre espace : jamais sur l'accueil.
+  const lib = useMemo(() => fullLib.filter((m) => !m.is_x_manhwa), [fullLib]);
   const cm = useCardMetrics();
   const { data: history = [] } = useHistory();
   const { q } = Route.useSearch();
