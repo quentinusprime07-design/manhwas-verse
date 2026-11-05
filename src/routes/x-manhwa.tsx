@@ -49,6 +49,18 @@ function XManhwaPage() {
         <p className="mt-2 text-sm text-muted-foreground">La sélection privée réservée aux membres Premium.</p>
       </header>
 
+      {items.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-4 text-xl font-black">Recommandations X-Manhwa</h2>
+          <div className="flex gap-4 overflow-x-auto pb-2">
+            {[...items].sort((a, b) => b.stars - a.stars).slice(0, 10).map((manga) => (
+              <div key={manga.id} className="flex-shrink-0"><MangaCard manga={manga} /></div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {items.length > 0 && <h2 className="mb-4 text-xl font-black">Toute la sélection</h2>}
       {items.length ? (
         <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {items.map((manga) => <MangaCard key={manga.id} manga={manga} />)}
