@@ -220,14 +220,35 @@ export async function customPages(chapterUrl: string): Promise<string[]> {
   const zoneStart = html.search(/<div[^>]+class=["'][^"']*reading-content/i);
   const zoneTags =
     zoneStart >= 0 ? Array.from(html.slice(zoneStart).matchAll(/<img[^>]*>/gi)).map((m) => m[0]) : tags;
-  const out: string[] = [];
-  for (const tag of madara.length ? madara : zoneTags) {
-    const m = [tag];
-    const src = imgSrc(m[0]);
-    if (!src || /data:image|logo|avatar|icon|banner|gravatar/i.test(src)) continue;
-    if (!/\.(jpe?g|png|webp|avif|gif)(\?|$)/i.test(src)) continue;
-    const abs = new URL(src, base).href;
-    if (!out.includes(abs)) out.push(abs);
-  }
-  return out;
+  const BAD = /data:image|logo|avatar|icon|banner|gravatar|emoji|favicon|placeholder|loading|spinner|\.svg/i;
+  const push = (out: string[], src: string, strict: boolean) => {
+    src = src.trim().replace(/\\\//g, "/").replace(/&amp;/g, "&");
+    if (!src || BAD.test(src)) return;
+    if (strict && !/\.(jpe?g|png|webp|avif|gif)(\?|#|$)/i.test(src)) return;
+    try {
+      const abs = new URL(src, base).href;
+      if (/^https?:/.test(abs) && !out.includes(abs)) out.push(abs);
+    } catch {}
+  };
+  const extract = (tag: string) => {
+    const m =
+      tag.match(/data-(?:lazy-|original-|cfsrc|url|img|src)[a-z-]*=["']([^"']+)["']/i) ??
+      tag.match(/data-srcset=["']([^"'\s]+)/i) ??
+      tag.match(/\ssrcset=["']([^"'\s]+)/i) ??
+      tag.match(/\ssrc=["']([^"']+)["']/i);
+    return m?.[1] ?? "";
+  };
+  // 1) balises <img> (madara ou zone de lecture), extension tolérante
+  let out: string[] = [];
+  for (const tag of madara.length ? madara : zoneTags) push(out, extract(tag), false);
+  if (out.length >= 3) return out;
+  // 2) toutes les <img> avec extension d'image
+  out = [];
+  for (const tag of tags) push(out, extract(tag), true);
+  if (out.length >= 3) return out;
+  // 3) URLs d'images dans les scripts (tableaux JS / JSON)
+  const js: string[] = [];
+  for (const m of html.matchAll(/["'](https?:\\?\/\\?\/[^"'\s]+?\.(?:jpe?g|png|webp|avif|gif)(?:\?[^"'\s]*)?)["']/gi))
+    push(js, m[1]!, true);
+  return js.length > out.length ? js : out;
 }
