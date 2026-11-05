@@ -116,35 +116,94 @@ export async function listCustom(base: string, page: number, search: string) {
 export async function customChapters(seriesUrl: string): Promise<string[]> {
   const base = normalizeBase(seriesUrl);
   const clean = seriesUrl.replace(/\/?$/, "/");
-  const htmls: string[] = [];
-  // Madara : liste des chapitres chargée via AJAX
-  try {
-    const res = await fetch(`${clean}ajax/chapters/`, {
-      method: "POST",
-      headers: { "User-Agent": UA, "X-Requested-With": "XMLHttpRequest", Referer: clean },
-    });
-    if (res.ok) htmls.push(await res.text());
-  } catch {
-    /* ignore */
-  }
-  if (!htmls.some((h) => /chapter|chapitre/i.test(h))) htmls.push(await getHtml(clean));
-
   const path = new URL(clean).pathname;
-  const set = new Set<string>();
-  for (const h of htmls) {
-    for (const m of h.matchAll(/href=["']([^"'#]+)["']/gi)) {
-      let href = m[1]!;
+  const slug = path.split("/").filter(Boolean).pop() ?? "";
+  const ajaxHeaders = {
+    "User-Agent": UA,
+    "X-Requested-With": "XMLHttpRequest",
+    Referer: clean,
+    "Content-Type": "application/x-www-form-urlencoded",
+  };
+
+  const extract = (h: string) => {
+    const set = new Set<string>();
+    for (const m of h.matchAll(/(?:href|data-href|value)=["']([^"'#\s]+)["']/gi)) {
+      let href = m[1]!.replace(/\\\//g, "/");
       try {
         href = new URL(href, base).href;
       } catch {
         continue;
       }
+      if (new URL(href).host !== new URL(base).host) continue;
       const p = new URL(href).pathname;
-      if (p.startsWith(path) && p.length > path.length && /(chap|ch-|episode|\d)/i.test(p.slice(path.length))) {
-        if (!/\/(feed|page|comment)/i.test(p)) set.add(href.replace(/\?.*$/, ""));
+      if (/\/(feed|page|comment|tag|genre|author|wp-)/i.test(p)) continue;
+      const rest = p.startsWith(path) ? p.slice(path.length) : "";
+      const isChild = rest.length > 0 && /(chap|ch[-_.]?\d|episode|ep[-_]?\d|\d)/i.test(rest);
+      // Autre format : /lecture/<slug>-chapitre-12/ ou /<slug>/chapitre-12
+      const isOther =
+        !!slug && p.includes(slug) && p !== path && /(chapitre|chapter|chap|episode|ch)[-_ ]?\d/i.test(p);
+      if (isChild || isOther) set.add(href.replace(/\?.*$/, "").replace(/\/?$/, "/"));
+    }
+    return set;
+  };
+
+  const found = new Set<string>();
+  const add = (h: string) => extract(h).forEach((u) => found.add(u));
+
+  // 1) Page de la série (toujours analysée)
+  let page = "";
+  try {
+    page = await getHtml(clean);
+    add(page);
+  } catch {
+    /* ignore */
+  }
+
+  // 2) Madara : liste AJAX
+  if (!found.size) {
+    try {
+      const res = await fetch(`${clean}ajax/chapters/`, { method: "POST", headers: ajaxHeaders });
+      if (res.ok) add(await res.text());
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 3) Madara ancien : admin-ajax.php avec l'identifiant du manga
+  if (!found.size && page) {
+    const id =
+      page.match(/data-(?:id|post|manga-id)=["'](\d+)["']/i)?.[1] ??
+      page.match(/["']manga_id["']\s*:\s*["']?(\d+)/i)?.[1] ??
+      page.match(/postid-(\d+)/i)?.[1];
+    if (id) {
+      try {
+        const res = await fetch(`${base}/wp-admin/admin-ajax.php`, {
+          method: "POST",
+          headers: ajaxHeaders,
+          body: `action=manga_get_chapters&manga=${id}`,
+        });
+        if (res.ok) add(await res.text());
+      } catch {
+        /* ignore */
       }
     }
   }
+
+  // 4) Dernier recours : deviner les chapitres en testant /chapitre-1/
+  if (!found.size) {
+    for (const word of ["chapitre", "chapter", "ch"]) {
+      try {
+        const res = await fetch(`${clean}${word}-1/`, { method: "HEAD", headers: { "User-Agent": UA } });
+        if (res.ok) {
+          found.add(`${clean}${word}-1/`);
+          break;
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  const set = found;
   const num = (u: string) => {
     const m = u.match(/(\d+(?:[.-]\d+)?)\/?$/) ?? u.match(/(\d+)/g)?.slice(-1);
     return parseFloat(String(Array.isArray(m) ? m[m.length - 1] : m).replace("-", ".")) || 0;
