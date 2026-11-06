@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { signInWithUsername } from "@/lib/username-login.functions";
+import { signInWithUsername, signUpWithUsername } from "@/lib/username-login.functions";
 
 export const Route = createFileRoute("/login")({
   head: () => pageHead("Connexion", "Connecte-toi à ton compte ManhwaVerse."),
@@ -30,16 +30,12 @@ function Login() {
     setBusy(true);
     try {
       if (mode === "up") {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: { username: username || email.split("@")[0] },
-          },
-        });
-        if (error) throw error;
-        toast.success("Compte créé ! Vérifie ton email.");
+        const pseudo = username.trim();
+        const r = await signUpWithUsername({ data: { username: pseudo, password } });
+        if (!r.ok) throw new Error(r.error);
+        const li = await signInWithUsername({ data: { username: pseudo, password } });
+        if (li.ok) await supabase.auth.setSession({ access_token: li.access_token, refresh_token: li.refresh_token });
+        toast.success("Compte créé !");
       } else {
         const id = email.trim();
         if (id.includes("@")) {
@@ -86,21 +82,24 @@ function Login() {
       <form onSubmit={submit} className="space-y-3">
         {mode === "up" && (
           <input
+            required
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="Nom d'utilisateur"
+            placeholder="Pseudo"
             className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
           />
         )}
+        {mode === "in" && (
         <input
-          type={mode === "up" ? "email" : "text"}
+          type="text"
           autoComplete="username"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder={mode === "up" ? "Email" : "Pseudo ou email"}
+          placeholder="Pseudo ou email"
           className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
         />
+        )}
         <input
           type="password"
           required
