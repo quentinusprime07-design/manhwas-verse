@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
+import { signInWithUsername } from "@/lib/username-login.functions";
 
 export const Route = createFileRoute("/login")({
   head: () => pageHead("Connexion", "Connecte-toi à ton compte ManhwaVerse."),
@@ -40,8 +41,16 @@ function Login() {
         if (error) throw error;
         toast.success("Compte créé ! Vérifie ton email.");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        const id = email.trim();
+        if (id.includes("@")) {
+          const { error } = await supabase.auth.signInWithPassword({ email: id, password });
+          if (error) throw error;
+        } else {
+          const r = await signInWithUsername({ data: { username: id, password } });
+          if (!r.ok) throw new Error(r.error);
+          const { error } = await supabase.auth.setSession({ access_token: r.access_token, refresh_token: r.refresh_token });
+          if (error) throw error;
+        }
         toast.success("Connecté");
       }
     } catch (err) {
@@ -84,11 +93,12 @@ function Login() {
           />
         )}
         <input
-          type="email"
+          type={mode === "up" ? "email" : "text"}
+          autoComplete="username"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email"
+          placeholder={mode === "up" ? "Email" : "Pseudo ou email"}
           className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
         />
         <input
