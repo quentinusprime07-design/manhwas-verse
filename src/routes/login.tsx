@@ -30,16 +30,19 @@ function Login() {
     setBusy(true);
     try {
       if (mode === "up") {
+        const pseudo = username.trim();
+        const slug = pseudo.toLowerCase().replace(/[^a-z0-9._-]/g, "");
+        if (slug.length < 3) throw new Error("Pseudo trop court (3 caractères minimum, lettres/chiffres)");
         const { error } = await supabase.auth.signUp({
-          email,
+          email: `${slug}@users.manhwaverse.app`,
           password,
-          options: {
-            emailRedirectTo: window.location.origin,
-            data: { username: username || email.split("@")[0] },
-          },
+          options: { data: { username: pseudo } },
         });
-        if (error) throw error;
-        toast.success("Compte créé ! Vérifie ton email.");
+        if (error) {
+          if (/already|registered|exists/i.test(error.message)) throw new Error("Ce pseudo est déjà pris");
+          throw error;
+        }
+        toast.success("Compte créé !");
       } else {
         const id = email.trim();
         if (id.includes("@")) {
@@ -86,21 +89,24 @@ function Login() {
       <form onSubmit={submit} className="space-y-3">
         {mode === "up" && (
           <input
+            required
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="Nom d'utilisateur"
+            placeholder="Pseudo"
             className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
           />
         )}
+        {mode === "in" && (
         <input
-          type={mode === "up" ? "email" : "text"}
+          type="text"
           autoComplete="username"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder={mode === "up" ? "Email" : "Pseudo ou email"}
+          placeholder="Pseudo ou email"
           className="w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
         />
+        )}
         <input
           type="password"
           required
