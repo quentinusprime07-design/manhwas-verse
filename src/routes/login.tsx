@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { signInWithUsername } from "@/lib/username-login.functions";
+import { signInWithUsername, signUpWithUsername } from "@/lib/username-login.functions";
 
 export const Route = createFileRoute("/login")({
   head: () => pageHead("Connexion", "Connecte-toi à ton compte ManhwaVerse."),
@@ -31,17 +31,10 @@ function Login() {
     try {
       if (mode === "up") {
         const pseudo = username.trim();
-        const slug = pseudo.toLowerCase().replace(/[^a-z0-9._-]/g, "");
-        if (slug.length < 3) throw new Error("Pseudo trop court (3 caractères minimum, lettres/chiffres)");
-        const { error } = await supabase.auth.signUp({
-          email: `${slug}@users.manhwaverse.app`,
-          password,
-          options: { data: { username: pseudo } },
-        });
-        if (error) {
-          if (/already|registered|exists/i.test(error.message)) throw new Error("Ce pseudo est déjà pris");
-          throw error;
-        }
+        const r = await signUpWithUsername({ data: { username: pseudo, password } });
+        if (!r.ok) throw new Error(r.error);
+        const li = await signInWithUsername({ data: { username: pseudo, password } });
+        if (li.ok) await supabase.auth.setSession({ access_token: li.access_token, refresh_token: li.refresh_token });
         toast.success("Compte créé !");
       } else {
         const id = email.trim();
