@@ -154,37 +154,13 @@ function MangaTable({
               </td>
               <td className="p-3 font-medium">{m.title}</td>
               <td className="p-3">
-                <label className="inline-flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-[var(--mv-pink)]"
-                    checked={m.is_completed}
-                    onChange={() => onToggleCompleted(m)}
-                    aria-label={`Marquer ${m.title} comme terminé`}
-                  />
-                </label>
+                <StatusToggle tone="pink" checked={m.is_completed} onChange={() => onToggleCompleted(m)} label={`Marquer ${m.title} comme terminé`} />
               </td>
               <td className="p-3">
-                <label className="inline-flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-[var(--mv-gold)]"
-                    checked={m.is_x_manhwa}
-                    onChange={() => onToggleX(m)}
-                    aria-label={`Afficher ${m.title} dans X-Manhwa`}
-                  />
-                </label>
+                <StatusToggle tone="gold" checked={m.is_x_manhwa} onChange={() => onToggleX(m)} label={`Afficher ${m.title} dans X-Manhwa`} />
               </td>
               <td className="p-3">
-                <label className="inline-flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-[var(--mv-purple)]"
-                    checked={m.is_paused}
-                    onChange={() => onTogglePaused(m)}
-                    aria-label={`Mettre ${m.title} en pause`}
-                  />
-                </label>
+                <StatusToggle tone="purple" checked={m.is_paused} onChange={() => onTogglePaused(m)} label={`Mettre ${m.title} en pause`} />
               </td>
               <td className="p-3 text-muted-foreground">{m.genre}</td>
               <td className="p-3">{m.chapters?.length ?? 0}</td>
@@ -246,6 +222,7 @@ function Admin() {
   const [completedOpen, setCompletedOpen] = useState(false);
   const [pausedOpen, setPausedOpen] = useState(false);
   const [othersOpen, setOthersOpen] = useState(true);
+  const [xOpen, setXOpen] = useState(false);
   const schedule = useQuery({ queryKey: ["update-schedule"], queryFn: () => getSchedule() });
   const runs = useQuery({ queryKey: ["update-runs"], queryFn: () => listRuns() });
   const [sched, setSched] = useState<{ enabled: boolean; hour_utc: number; include_completed: boolean; interval_hours: 6 | 12 | 24 } | null>(null);
@@ -544,7 +521,8 @@ function Admin() {
 
   const completed = useMemo(() => filtered.filter((m) => m.is_completed), [filtered]);
   const paused = useMemo(() => filtered.filter((m) => !m.is_completed && m.is_paused), [filtered]);
-  const others = useMemo(() => filtered.filter((m) => !m.is_completed && !m.is_paused), [filtered]);
+  const xItems = useMemo(() => filtered.filter((m) => m.is_x_manhwa), [filtered]);
+  const others = useMemo(() => filtered.filter((m) => !m.is_completed && !m.is_paused && !m.is_x_manhwa), [filtered]);
 
   if (loading) return <div className="p-8 text-center text-muted-foreground">Chargement…</div>;
   if (!user)
@@ -929,6 +907,14 @@ function Admin() {
           empty: "Aucun manhwa en pause.",
         },
         {
+          key: "x",
+          title: "👑 X-Manhwa",
+          items: xItems,
+          open: xOpen,
+          setOpen: setXOpen,
+          empty: "Aucun manhwa classé X-Manhwa.",
+        },
+        {
           key: "others",
           title: "⚪ Sans statut",
           items: others,
@@ -1010,33 +996,18 @@ function Admin() {
                 </select>
               </label>
 
-              <label className="flex items-center gap-2 self-end text-sm">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-[var(--mv-pink)]"
-                  checked={form.is_completed}
-                  onChange={(e) => setForm({ ...form, is_completed: e.target.checked })}
-                />
-                <span className="text-muted-foreground">Terminé (exclu des mises à jour)</span>
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-[var(--mv-purple)]"
-                  checked={form.is_paused}
-                  onChange={(e) => setForm({ ...form, is_paused: e.target.checked })}
-                />
-                <span className="text-muted-foreground">En pause (exclu des mises à jour)</span>
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-[var(--mv-gold)]"
-                  checked={form.is_x_manhwa}
-                  onChange={(e) => setForm({ ...form, is_x_manhwa: e.target.checked })}
-                />
-                <span className="text-muted-foreground">Afficher dans X-Manhwa</span>
-              </label>
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2 text-sm transition hover:bg-muted/40 self-end">
+                  <StatusToggle tone="pink" checked={form.is_completed} onChange={() => setForm({ ...form, is_completed: !form.is_completed })} label="Terminé (exclu des mises à jour)" />
+                  <span className="font-medium">Terminé (exclu des mises à jour)</span>
+                </label>
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2 text-sm transition hover:bg-muted/40">
+                  <StatusToggle tone="purple" checked={form.is_paused} onChange={() => setForm({ ...form, is_paused: !form.is_paused })} label="En pause (exclu des mises à jour)" />
+                  <span className="font-medium">En pause (exclu des mises à jour)</span>
+                </label>
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2 text-sm transition hover:bg-muted/40">
+                  <StatusToggle tone="gold" checked={form.is_x_manhwa} onChange={() => setForm({ ...form, is_x_manhwa: !form.is_x_manhwa })} label="Afficher dans X-Manhwa" />
+                  <span className="font-medium">Afficher dans X-Manhwa</span>
+                </label>
 
               <label className="text-sm">
                 <span className="mb-1 block text-muted-foreground">Couleur (col 0-7)</span>
@@ -1238,4 +1209,36 @@ function Admin() {
     </div>
   );
 
+}
+
+const TONES: Record<string, string> = {
+  pink: "border-mv-pink bg-mv-pink",
+  gold: "border-mv-gold bg-mv-gold",
+  purple: "border-mv-purple bg-mv-purple",
+};
+
+function StatusToggle({ checked, onChange, label, tone }: { checked: boolean; onChange: () => void; label: string; tone: string }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      title={label}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onChange();
+      }}
+      className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        checked ? `${TONES[tone] ?? TONES.pink} text-primary-foreground shadow-md` : "border-muted-foreground/40 bg-transparent hover:border-foreground"
+      }`}
+    >
+      {checked && (
+        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 8.5l3 3 7-7" />
+        </svg>
+      )}
+    </button>
+  );
 }
