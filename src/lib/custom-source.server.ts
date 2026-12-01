@@ -203,6 +203,15 @@ export async function customChapters(seriesUrl: string): Promise<string[]> {
       }
     }
   }
+  // 5) Sites Next.js : la liste complète est dans les données sérialisées
+  if (page) {
+    const tpl = Array.from(found).find((u) => /\/(chapter|chapitre)\/\d+(?:\.\d+)?\/$/.test(u));
+    if (tpl) {
+      const nums = new Set<string>();
+      for (const m of page.matchAll(/\\?"id\\?":\\?"[^"\\]+\\?",\\?"number\\?":(\d+(?:\.\d+)?)/g)) nums.add(m[1]!);
+      for (const n of nums) found.add(tpl.replace(/\d+(?:\.\d+)?\/$/, `${n}/`));
+    }
+  }
   const set = found;
   const num = (u: string) => {
     const m = u.match(/(\d+(?:[.-]\d+)?)\/?$/) ?? u.match(/(\d+)/g)?.slice(-1);
@@ -215,12 +224,20 @@ export async function customChapters(seriesUrl: string): Promise<string[]> {
 export async function customPages(chapterUrl: string): Promise<string[]> {
   const base = normalizeBase(chapterUrl);
   const html = await getHtml(chapterUrl);
+  // Sites Next.js : images servies par /api/chapters/<slug>/<id>/image/<n>
+  const api = new Set<string>();
+  for (const m of html.matchAll(/(?:https?:\/\/[^"'\s\\]+)?\/api\/chapters\/[^"'\s\\?]+\/image\/\d+\.\w+/g))
+    api.add(new URL(m[0], base).href);
+  if (api.size) {
+    const n = (u: string) => Number(u.match(/\/image\/(\d+)/)?.[1] ?? 0);
+    return Array.from(api).sort((a, b) => n(a) - n(b));
+  }
   const tags = Array.from(html.matchAll(/<img[^>]*>/gi)).map((m) => m[0]);
   const madara = tags.filter((t) => /wp-manga-chapter-img/i.test(t));
   const zoneStart = html.search(/<div[^>]+class=["'][^"']*reading-content/i);
   const zoneTags =
     zoneStart >= 0 ? Array.from(html.slice(zoneStart).matchAll(/<img[^>]*>/gi)).map((m) => m[0]) : tags;
-  const BAD = /data:image|logo|avatar|icon|banner|gravatar|emoji|favicon|placeholder|loading|spinner|\.svg/i;
+  const BAD = /data:image|logo|avatar|icon|banner|gravatar|emoji|favicon|placeholder|loading|spinner|\.svg|\/api\/covers\/|%2Fapi%2Fcovers|_next\/image/i;
   const push = (out: string[], src: string, strict: boolean) => {
     src = src.trim().replace(/\\\//g, "/").replace(/&amp;/g, "&");
     if (!src || BAD.test(src)) return;
