@@ -20,6 +20,7 @@ export type Database = {
           id: boolean
           token: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: boolean
@@ -39,6 +40,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           base_url: string
           created_at?: string
@@ -60,6 +62,7 @@ export type Database = {
           manga_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -92,7 +95,7 @@ export type Database = {
       library: {
         Row: {
           chapter_count: number
-          chapters: Json
+          chapters: NonNullable<Json>
           col: number
           cover: string | null
           created_at: string
@@ -109,9 +112,10 @@ export type Database = {
           update_source: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           chapter_count?: number
-          chapters?: Json
+          chapters?: NonNullable<Json>
           col?: number
           cover?: string | null
           created_at?: string
@@ -130,7 +134,7 @@ export type Database = {
         }
         Update: {
           chapter_count?: number
-          chapters?: Json
+          chapters?: NonNullable<Json>
           col?: number
           cover?: string | null
           created_at?: string
@@ -160,6 +164,7 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -191,6 +196,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           chapter_index?: number
           id?: string
@@ -235,6 +241,7 @@ export type Database = {
           user_id: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string
@@ -276,7 +283,7 @@ export type Database = {
         Row: {
           created_at: string
           cursor: number
-          details: Json
+          details: NonNullable<Json>
           failed: number
           finished_at: string | null
           id: string
@@ -286,15 +293,16 @@ export type Database = {
           started_at: string
           status: string
           succeeded: number
-          target_ids: Json
+          target_ids: NonNullable<Json>
           total: number
           trigger: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           cursor?: number
-          details?: Json
+          details?: NonNullable<Json>
           failed?: number
           finished_at?: string | null
           id?: string
@@ -304,7 +312,7 @@ export type Database = {
           started_at?: string
           status?: string
           succeeded?: number
-          target_ids?: Json
+          target_ids?: NonNullable<Json>
           total?: number
           trigger?: string
           updated_at?: string
@@ -312,7 +320,7 @@ export type Database = {
         Update: {
           created_at?: string
           cursor?: number
-          details?: Json
+          details?: NonNullable<Json>
           failed?: number
           finished_at?: string | null
           id?: string
@@ -322,7 +330,7 @@ export type Database = {
           started_at?: string
           status?: string
           succeeded?: number
-          target_ids?: Json
+          target_ids?: NonNullable<Json>
           total?: number
           trigger?: string
           updated_at?: string
@@ -339,6 +347,7 @@ export type Database = {
           interval_hours: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -366,6 +375,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -398,6 +408,7 @@ export type Database = {
           title: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           chapter_count?: number | null
           col?: number | null
@@ -440,6 +451,7 @@ export type Database = {
           updated_at: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string | null
