@@ -301,31 +301,62 @@ function poseidonSlugCandidates(input: string) {
   ]);
 }
 
-async function fetchPoseidonChapterNumbers(slug: string): Promise<number[]> {
-  const links = await firecrawlScrapeLinks(`${POSEIDON_BASE}/serie/${encodeURIComponent(slug)}`);
-  const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`/serie/${escaped}/chapter/(\\d+)`, "i");
+/** Chapter numbers from the serialized Next.js data (the visible HTML only lists ~50 links). */
+export function parsePoseidonChapterNumbers(html: string, slug: string): number[] {
   const nums = new Set<number>();
-  for (const l of links) {
-    const m = l.match(re);
-    if (m) nums.add(Number(m[1]));
+  const flat = html.replace(/\\"/g, '"');
+  for (const m of flat.matchAll(/"id":"[a-z0-9]{20,}","number":(\d+(?:\.\d+)?)/gi)) nums.add(Number(m[1]));
+  const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const m of flat.matchAll(new RegExp(`/serie/${escaped}/chapter/(\\d+(?:\\.\\d+)?)`, "gi"))) nums.add(Number(m[1]));
+  return Array.from(nums).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+}
+
+async function fetchPoseidonChapterNumbers(slug: string): Promise<number[]> {
+  const html = await firecrawlScrapeHtml(`${POSEIDON_BASE}/serie/${encodeURIComponent(slug)}`);
+  return html ? parsePoseidonChapterNumbers(html, slug) : [];
+}
+
+/**
+ * Reading pages of one chapter, in reading order. The page also preloads
+ * images (out of order) and links to neighbouring chapters, so we read the
+ * ordered "images" list, then the JSON-LD positions, then the <img> tags.
+ */
+export function parsePoseidonChapterImages(html: string, slug: string): string[] {
+  const flat = html.replace(/\\"/g, '"').replace(/&amp;/g, "&");
+  const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const path = `/api/chapters/${escaped}/[a-z0-9]+/[a-f0-9-]{36}`;
+  const pick = (re: RegExp, urlIdx: number, posIdx: number) => {
+    const out: Array<{ url: string; pos: number }> = [];
+    for (const m of flat.matchAll(re)) out.push({ url: m[urlIdx]!, pos: Number(m[posIdx]) });
+    const seen = new Set<string>();
+    return out
+      .sort((a, b) => a.pos - b.pos)
+      .map((x) => x.url)
+      .filter((u) => (seen.has(u) ? false : (seen.add(u), true)));
+  };
+  let urls = pick(new RegExp(`"originalUrl":"(?:https?://[^/"]+)?(${path})","order":(\\d+)`, "gi"), 1, 2);
+  if (!urls.length) urls = pick(new RegExp(`"url":"(?:https?://[^/"]+)?(${path})","position":(\\d+)`, "gi"), 1, 2);
+  if (!urls.length) urls = pick(new RegExp(`<img[^>]+src="(?:https?://[^/"]+)?(${path})"[^>]*alt="Chapter Image (\\d+)"`, "gi"), 1, 2);
+  if (!urls.length) {
+    // Last resort: keep only the chapter id that appears most often.
+    const all = flat.match(new RegExp(path, "gi")) ?? [];
+    const counts = new Map<string, number>();
+    for (const u of all) counts.set(u.split("/")[4]!, (counts.get(u.split("/")[4]!) ?? 0) + 1);
+    const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    urls = uniq(all.filter((u) => u.split("/")[4] === best));
   }
-  return Array.from(nums).sort((a, b) => a - b);
+  return urls.map((u) => `${POSEIDON_BASE}${u}`);
 }
 
 async function fetchPoseidonChapterImages(slug: string, chapter: number): Promise<string[]> {
   const html = await firecrawlScrapeHtml(`${POSEIDON_BASE}/serie/${encodeURIComponent(slug)}/chapter/${chapter}`);
-  if (!html) return [];
-  const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`/api/chapters/${escaped}/[a-z0-9]+/[a-f0-9-]{36}`, "gi");
-  const matches = html.match(re) ?? [];
-  return uniq(matches.map((p) => `${POSEIDON_BASE}${p}`));
+  return html ? parsePoseidonChapterImages(html, slug) : [];
 }
 
 async function detectPoseidon(title: string): Promise<DetectedImport | null> {
   for (const slug of poseidonSlugCandidates(title)) {
     const nums = await fetchPoseidonChapterNumbers(slug);
-    if (nums.length > 0) return { count: Math.max(...nums), source: "poseidon-scans", title: slug };
+    if (nums.length > 0) return { count: Math.floor(Math.max(...nums)), source: "poseidon-scans", title: slug };
   }
   return null;
 }
