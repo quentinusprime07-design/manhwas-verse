@@ -27,7 +27,13 @@ export function PoseidonRepair() {
         setState({ done: t, total: titles.length, title: row.title, fixed, failed });
         let start: number | null = 0;
         while (start !== null) {
-          const r: { next: number | null; fixed: number; failed: number } = await repair({ data: { id: row.id, start } });
+          let r: { next: number | null; fixed: number; failed: number };
+          try {
+            r = await repair({ data: { id: row.id, start } });
+          } catch {
+            // Skip a title the site refused instead of stopping the whole run.
+            r = { next: null, fixed: 0, failed: 1 };
+          }
           fixed += r.fixed;
           failed += r.failed;
           start = r.next;

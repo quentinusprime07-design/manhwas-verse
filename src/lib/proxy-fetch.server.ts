@@ -135,7 +135,11 @@ export async function resilientHtml(url: string): Promise<string> {
   ];
   for (const attempt of attempts) {
     try {
-      const html = await attempt();
+      // A stalled proxy must not hang the whole import: give up after 20 s.
+      const html = await Promise.race([
+        attempt(),
+        new Promise<string>((resolve) => setTimeout(() => resolve(""), 20_000)),
+      ]);
       if (html && !looksBlocked(html)) return html;
     } catch {
       /* essai suivant */
