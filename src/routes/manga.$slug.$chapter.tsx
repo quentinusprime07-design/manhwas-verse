@@ -56,9 +56,14 @@ function Reader() {
   const [fullscreen, setFullscreen] = useState(false);
   const [fsControls, setFsControls] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
+  const [hudVisible, setHudVisible] = useState(true);
+  const [showChapterList, setShowChapterList] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
+  const previousScrollRef = useRef(0);
+  const accumulatedScrollRef = useRef(0);
+  const userInteractedRef = useRef(false);
 
   // Marque-page sauvegardé pour ce chapitre
   const savedProgress = useMemo(() => {
@@ -171,7 +176,7 @@ function Reader() {
 
   // Sauvegarde différée de la page
   useEffect(() => {
-    if (!ready || !manga) return;
+    if (!ready || !manga || !userInteractedRef.current) return;
     const t = setTimeout(() => {
       try {
         localStorage.setItem(`mv-reader-progress:${manga.id}`, JSON.stringify({ chapterIndex: idx, pageIndex: currentPage, updatedAt: new Date().toISOString() }));
@@ -187,6 +192,7 @@ function Reader() {
     const target = fullscreen ? containerRef.current : window;
     if (!target) return;
     const onScroll = () => {
+      userInteractedRef.current = true;
       const position = fullscreen && containerRef.current ? containerRef.current.scrollTop : window.scrollY;
       const max = fullscreen && containerRef.current
         ? containerRef.current.scrollHeight - containerRef.current.clientHeight
@@ -206,7 +212,11 @@ function Reader() {
 
   const resumeSavedPage = () => {
     const el = pageRefs.current[savedPage];
-    if (el) { setHudVisible(true); el.scrollIntoView({ behavior: "smooth", block: "start", inline: "start" }); }
+    if (el) {
+      userInteractedRef.current = true;
+      setHudVisible(true);
+      el.scrollIntoView({ behavior: "smooth", block: "start", inline: "start" });
+    }
   };
 
   // Précharger le chapitre suivant
