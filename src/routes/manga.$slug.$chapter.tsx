@@ -88,6 +88,7 @@ function Reader() {
   }, [direction]);
 
   useEffect(() => {
+    userInteractedRef.current = false;
     window.scrollTo(0, 0);
     setLoadedCount(0);
     setReady(false);
@@ -191,8 +192,8 @@ function Reader() {
   useEffect(() => {
     const target = fullscreen ? containerRef.current : window;
     if (!target) return;
+    const markInteraction = () => { userInteractedRef.current = true; };
     const onScroll = () => {
-      userInteractedRef.current = true;
       const position = fullscreen && containerRef.current ? containerRef.current.scrollTop : window.scrollY;
       const max = fullscreen && containerRef.current
         ? containerRef.current.scrollHeight - containerRef.current.clientHeight
@@ -207,7 +208,15 @@ function Reader() {
     };
     previousScrollRef.current = fullscreen && containerRef.current ? containerRef.current.scrollTop : window.scrollY;
     target.addEventListener("scroll", onScroll, { passive: true });
-    return () => target.removeEventListener("scroll", onScroll);
+    window.addEventListener("wheel", markInteraction, { passive: true });
+    window.addEventListener("touchstart", markInteraction, { passive: true });
+    window.addEventListener("keydown", markInteraction);
+    return () => {
+      target.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", markInteraction);
+      window.removeEventListener("touchstart", markInteraction);
+      window.removeEventListener("keydown", markInteraction);
+    };
   }, [fullscreen]);
 
   const resumeSavedPage = () => {
