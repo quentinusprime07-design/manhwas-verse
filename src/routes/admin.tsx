@@ -16,6 +16,7 @@ import { PremiumUsers } from "@/components/PremiumUsers";
 import { LibraryExport } from "@/components/LibraryExport";
 import { CoverMirror } from "@/components/CoverMirror";
 import { PoseidonRepair } from "@/components/PoseidonRepair";
+import { XRepair } from "@/components/XRepair";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { genres, slugify } from "@/lib/mv";
@@ -865,6 +866,7 @@ function Admin() {
       <LibraryExport />
       <CoverMirror />
       <PoseidonRepair />
+      <XRepair />
 
       {bulkUpd && (
         <div className="mb-4 rounded-lg border border-border bg-card p-3">
