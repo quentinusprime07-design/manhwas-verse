@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { pageHead } from "@/lib/page-head";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, X, Crown, Lock } from "lucide-react";
-import { useLibrary, useSaveProgress, useHistory, useMangaChapters, useIsPremium } from "@/hooks/use-library";
+import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, ChevronDown, X, Crown, Lock, MessageCircle, Flag, History, Heart } from "lucide-react";
+import { useLibrary, useSaveProgress, useHistory, useMangaChapters, useIsPremium, useFavorites, useToggleFavorite } from "@/hooks/use-library";
 import { slugify } from "@/lib/mv";
 import { cn } from "@/lib/utils";
 import { countdownLabel, freeAt, isChapterLocked } from "@/lib/premium";
@@ -28,6 +28,8 @@ function Reader() {
   const { data: history = [] } = useHistory();
   const manga = lib.find((m) => slugify(m.title) === slug) ?? null;
   const save = useSaveProgress();
+  const { data: favorites } = useFavorites();
+  const toggleFavorite = useToggleFavorite();
 
   const { data: chapters = [] } = useMangaChapters(manga?.id);
   const ch = chapters[idx];
@@ -56,18 +58,29 @@ function Reader() {
   const [fullscreen, setFullscreen] = useState(false);
   const [fsControls, setFsControls] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
+  const [hudVisible, setHudVisible] = useState(true);
+  const [showChapterList, setShowChapterList] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
-  const resumedRef = useRef(false);
+  const previousScrollRef = useRef(0);
+  const accumulatedScrollRef = useRef(0);
+  const userInteractedRef = useRef(false);
 
   // Marque-page sauvegardé pour ce chapitre
-  const savedPage = useMemo(() => {
-    if (!manga) return 0;
+  const savedProgress = useMemo(() => {
+    if (!manga) return null;
     const row = history.find((h) => h.manga_id === manga.id);
-    if (row && row.chapter_index === idx) return row.page_index ?? 0;
-    return 0;
-  }, [history, manga, idx]);
+    if (row) return { chapterIndex: row.chapter_index, pageIndex: row.page_index ?? 0 };
+    try {
+      const raw = localStorage.getItem(`mv-reader-progress:${manga.id}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { chapterIndex?: number; pageIndex?: number };
+      if (typeof parsed.chapterIndex !== "number" || typeof parsed.pageIndex !== "number") return null;
+      return { chapterIndex: parsed.chapterIndex, pageIndex: parsed.pageIndex };
+    } catch { return null; }
+  }, [history, manga]);
+  const savedPage = savedProgress?.chapterIndex === idx ? savedProgress.pageIndex : 0;
 
   useEffect(() => {
     localStorage.setItem("mv-reader-brightness", String(brightness));
@@ -76,17 +89,12 @@ function Reader() {
     localStorage.setItem("mv-reader-direction", direction);
   }, [direction]);
 
-  // Enregistrer chapitre dès l'ouverture
   useEffect(() => {
-    if (manga && !locked) save.mutate({ mangaId: manga.id, chapterIndex: idx, pageIndex: 0 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manga?.id, idx, locked]);
-
-  useEffect(() => {
+    userInteractedRef.current = false;
     window.scrollTo(0, 0);
     setLoadedCount(0);
     setReady(false);
-    resumedRef.current = false;
+    setCurrentPage(0);
   }, [idx, slug]);
 
   // Plein écran natif
@@ -153,18 +161,6 @@ function Reader() {
     };
   }, [urls.join("|")]);
 
-  // Reprendre à la page sauvegardée
-  useEffect(() => {
-    if (!ready || resumedRef.current || savedPage <= 0) return;
-    resumedRef.current = true;
-    const el = pageRefs.current[savedPage];
-    if (el) {
-      requestAnimationFrame(() =>
-        el.scrollIntoView({ behavior: "auto", block: "start", inline: "start" }),
-      );
-    }
-  }, [ready, savedPage]);
-
   // Suivre la page courante et sauvegarder (marque-page)
   useEffect(() => {
     if (!ready || !urls.length) return;
@@ -183,13 +179,56 @@ function Reader() {
 
   // Sauvegarde différée de la page
   useEffect(() => {
-    if (!ready || !manga) return;
+    if (!ready || !manga || !userInteractedRef.current) return;
     const t = setTimeout(() => {
+      try {
+        localStorage.setItem(`mv-reader-progress:${manga.id}`, JSON.stringify({ chapterIndex: idx, pageIndex: currentPage, updatedAt: new Date().toISOString() }));
+      } catch { /* local storage may be unavailable */ }
       save.mutate({ mangaId: manga.id, chapterIndex: idx, pageIndex: currentPage });
-    }, 1200);
+    }, 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPage, ready, manga?.id, idx]);
+
+  // Afficher le HUD à la remontée et le masquer à la descente.
+  useEffect(() => {
+    const target = fullscreen ? containerRef.current : window;
+    if (!target) return;
+    const markInteraction = () => { userInteractedRef.current = true; };
+    const onScroll = () => {
+      const position = fullscreen && containerRef.current ? containerRef.current.scrollTop : window.scrollY;
+      const max = fullscreen && containerRef.current
+        ? containerRef.current.scrollHeight - containerRef.current.clientHeight
+        : document.documentElement.scrollHeight - window.innerHeight;
+      const delta = position - previousScrollRef.current;
+      previousScrollRef.current = position;
+      if (position <= 2 || max - position <= 2) { setHudVisible(true); accumulatedScrollRef.current = 0; return; }
+      if (Math.abs(delta) < 1) return;
+      accumulatedScrollRef.current += delta;
+      if (accumulatedScrollRef.current >= 20) { setHudVisible(false); accumulatedScrollRef.current = 0; }
+      if (accumulatedScrollRef.current <= -20) { setHudVisible(true); accumulatedScrollRef.current = 0; }
+    };
+    previousScrollRef.current = fullscreen && containerRef.current ? containerRef.current.scrollTop : window.scrollY;
+    target.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", markInteraction, { passive: true });
+    window.addEventListener("touchstart", markInteraction, { passive: true });
+    window.addEventListener("keydown", markInteraction);
+    return () => {
+      target.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", markInteraction);
+      window.removeEventListener("touchstart", markInteraction);
+      window.removeEventListener("keydown", markInteraction);
+    };
+  }, [fullscreen]);
+
+  const resumeSavedPage = () => {
+    const el = pageRefs.current[savedPage];
+    if (el) {
+      userInteractedRef.current = true;
+      setHudVisible(true);
+      el.scrollIntoView({ behavior: "smooth", block: "start", inline: "start" });
+    }
+  };
 
   // Précharger le chapitre suivant
   useEffect(() => {
@@ -240,52 +279,25 @@ function Reader() {
       ref={containerRef}
       className={
         fullscreen
-          ? "h-screen overflow-y-auto bg-[oklch(0.08_0.02_280)]"
-          : "min-h-screen bg-[oklch(0.08_0.02_280)]"
+          ? "h-screen overflow-y-auto bg-[oklch(0.08_0.02_280)] pb-36"
+          : "min-h-screen bg-[oklch(0.08_0.02_280)] pb-36"
       }
     >
-      {/* Ligne d'info en haut : disparaît au repos en plein écran */}
-      <div
-        className={cn(
-          "flex items-center gap-3 border-b border-mv-purple/15 bg-background/95 px-3 py-2 backdrop-blur transition-transform duration-300 sm:px-4",
-          fullscreen
-            ? `fixed left-0 right-0 top-0 z-50 ${fsControls ? "translate-y-0" : "-translate-y-full pointer-events-none"}`
-            : "sticky top-14 z-40"
-        )}
-      >
-        <Link
-          to="/manga/$slug"
-          params={{ slug }}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-accent/30 bg-surface-2 px-2.5 py-1.5 text-[11px] font-semibold text-foreground transition hover:border-mv-pink hover:text-mv-pink sm:px-3"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" /> Retour
-        </Link>
-        <span className="flex-1 truncate px-1 text-sm font-bold">{manga.title}</span>
-        <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-brand-gradient px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-primary-foreground shadow-glow sm:inline-flex">
-          Ch. {idx + 1}/{chapters.length}
-          {ready && total > 0 && (
-            <>
-              <span className="h-3 w-px bg-white/40" />
-              p.{currentPage + 1}/{total}
-            </>
-          )}
-        </span>
-        <button
-          onClick={() => setShowSettings((s) => !s)}
-          aria-label="Paramètres de lecture"
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-mv-purple/30 bg-mv-purple/10 hover:bg-mv-purple/20"
-        >
-          <Settings className="h-4 w-4" />
-        </button>
-        <button
-          onClick={toggleFullscreen}
-          aria-label="Plein écran"
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-mv-purple/30 bg-mv-purple/10 hover:bg-mv-purple/20"
-        >
-          {fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
-        </button>
+      {/* Header flottant du lecteur */}
+      <div className={cn(
+        "sticky top-14 z-40 mx-auto flex max-w-5xl items-center gap-2 rounded-full border border-white/10 bg-[#18181b]/95 px-3 py-2 shadow-lg backdrop-blur transition-all duration-300 sm:gap-3 sm:px-4",
+        hudVisible && (!fullscreen || fsControls) ? "translate-y-0 opacity-100" : "-translate-y-3 pointer-events-none opacity-0",
+        fullscreen && "fixed left-2 right-2 top-3"
+      )}>
+        <Link to="/manga/$slug" params={{ slug }} aria-label="Retour au manhwa" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-200 hover:bg-white/10"><ChevronLeft className="h-5 w-5" /></Link>
+        {manga.cover && <img src={manga.cover} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" referrerPolicy="no-referrer" /> }
+        <div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold text-zinc-100 sm:text-sm">{manga.title}</div><div className="text-[10px] text-zinc-400">Chapitre {idx + 1}</div></div>
+        <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-zinc-200 sm:text-xs">{ready && total > 0 ? `${currentPage + 1} / ${total}` : `Ch. ${idx + 1}`}</span>
+        <button onClick={() => toggleFavorite.mutate({ mangaId: manga.id, on: !favorites?.has(manga.id) })} aria-label="Ajouter ou retirer des favoris" className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-white/10", favorites?.has(manga.id) ? "text-rose-400" : "text-zinc-300")}><Heart className={cn("h-[18px] w-[18px]", favorites?.has(manga.id) && "fill-current")} /></button>
+        <Link to="/manga/$slug" params={{ slug }} aria-label="Voir les commentaires et avis" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-300 hover:bg-white/10"><MessageCircle className="h-[18px] w-[18px]" /></Link>
+        <button onClick={() => setShowSettings((v) => !v)} aria-label="Paramètres" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-300 hover:bg-white/10"><Settings className="h-4 w-4" /></button>
+        <button onClick={toggleFullscreen} aria-label="Plein écran" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-300 hover:bg-white/10">{fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}</button>
       </div>
-
       {/* Panneau de paramètres */}
       {showSettings && (
         <div className="sticky top-[6.25rem] z-30 mx-auto max-w-md rounded-b-xl border border-mv-purple/20 bg-surface/95 p-4 shadow-card backdrop-blur">
@@ -380,27 +392,20 @@ function Reader() {
         </div>
       )}
 
-      <div className="sticky bottom-0 flex items-center justify-center gap-3 border-t border-mv-purple/15 bg-background/95 px-4 py-3 backdrop-blur">
-        {idx > 0 ? (
-          <Link
-            to="/manga/$slug/$chapter"
-            params={{ slug, chapter: String(idx) }}
-            className="rounded-lg border border-mv-purple/30 bg-mv-purple/10 px-4 py-2 text-xs font-bold hover:bg-mv-purple/20"
-          >
-            ← Précédent
-          </Link>
-        ) : (
-          <span />
-        )}
-        {idx < chapters.length - 1 && (
-          <Link
-            to="/manga/$slug/$chapter"
-            params={{ slug, chapter: String(idx + 2) }}
-            className="rounded-lg bg-brand-gradient px-4 py-2 text-xs font-bold text-primary-foreground shadow-glow"
-          >
-            Suivant →
-          </Link>
-        )}
+      {/* HUD inférieur flottant */}
+      <div className={cn("fixed bottom-3 left-1/2 z-50 flex w-[calc(100%-1rem)] max-w-3xl -translate-x-1/2 flex-col items-center gap-2.5 transition-all duration-300", hudVisible && (!fullscreen || fsControls) ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0")}>
+        {savedProgress && (savedProgress.chapterIndex !== idx || Math.abs(savedPage - currentPage) > 1) && <button onClick={resumeSavedPage} className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-[#18181b] px-5 py-2.5 text-sm font-medium text-[#f4f4f5] shadow-lg transition hover:bg-zinc-700 active:scale-[0.98]"><History className="h-[18px] w-[18px]" />Reprendre où vous en étiez</button>}
+        <div className="flex w-full items-center justify-center gap-2 rounded-full border border-white/10 bg-[#18181b]/95 p-1.5 shadow-xl backdrop-blur sm:gap-3 sm:p-2">
+          <button onClick={() => { window.location.href = `mailto:?subject=Signalement%20du%20chapitre&body=${encodeURIComponent(window.location.href)}`; }} aria-label="Signaler un problème" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#18181b] text-zinc-300 hover:bg-zinc-700"><Flag className="h-4 w-4" /></button>
+          {idx > 0 ? <Link to="/manga/$slug/$chapter" params={{ slug, chapter: String(idx) }} className="hidden rounded-full px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10 sm:inline-flex">‹ Précédent</Link> : <span className="hidden w-20 sm:block" /> }
+          <div className="relative min-w-0 flex-1 sm:flex-none">
+            <button onClick={() => setShowChapterList((v) => !v)} className="flex w-full items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold text-zinc-100 hover:bg-white/15 sm:min-w-36"><span className="truncate">Chapitre {idx + 1}</span><ChevronDown className="h-3.5 w-3.5" /></button>
+            {showChapterList && <div className="absolute bottom-full left-1/2 mb-3 max-h-64 w-48 -translate-x-1/2 overflow-y-auto rounded-2xl border border-white/10 bg-[#18181b] p-2 shadow-2xl">{chapters.map((_, i) => <Link key={i} to="/manga/$slug/$chapter" params={{ slug, chapter: String(i + 1) }} onClick={() => setShowChapterList(false)} className={cn("block rounded-lg px-3 py-2 text-xs hover:bg-white/10", i === idx ? "bg-white/10 font-bold text-white" : "text-zinc-400")}>Chapitre {i + 1}</Link>)}</div>}
+          </div>
+          {idx < chapters.length - 1 ? <Link to="/manga/$slug/$chapter" params={{ slug, chapter: String(idx + 2) }} className="hidden rounded-full px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10 sm:inline-flex">Suivant ›</Link> : <span className="hidden w-16 sm:block" /> }
+          <button onClick={() => setShowSettings((v) => !v)} aria-label="Paramètres de lecture" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#18181b] text-zinc-300 hover:bg-zinc-700"><Settings className="h-4 w-4" /></button>
+        </div>
+        <div className="flex w-full justify-between px-3 sm:hidden">{idx > 0 ? <Link to="/manga/$slug/$chapter" params={{ slug, chapter: String(idx) }} className="rounded-full bg-[#18181b] px-3 py-1.5 text-[11px] font-semibold text-zinc-300">‹ Précédent</Link> : <span />}{idx < chapters.length - 1 ? <Link to="/manga/$slug/$chapter" params={{ slug, chapter: String(idx + 2) }} className="rounded-full bg-[#18181b] px-3 py-1.5 text-[11px] font-semibold text-zinc-300">Suivant ›</Link> : <span />}</div>
       </div>
     </div>
   );
