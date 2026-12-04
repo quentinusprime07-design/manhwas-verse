@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { pageHead } from "@/lib/page-head";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, X, Crown, Lock } from "lucide-react";
+import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, ChevronDown, X, Crown, Lock, MessageCircle, Flag, History } from "lucide-react";
 import { useLibrary, useSaveProgress, useHistory, useMangaChapters, useIsPremium } from "@/hooks/use-library";
 import { slugify } from "@/lib/mv";
 import { cn } from "@/lib/utils";
@@ -59,15 +59,21 @@ function Reader() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
-  const resumedRef = useRef(false);
 
   // Marque-page sauvegardé pour ce chapitre
-  const savedPage = useMemo(() => {
-    if (!manga) return 0;
+  const savedProgress = useMemo(() => {
+    if (!manga) return null;
     const row = history.find((h) => h.manga_id === manga.id);
-    if (row && row.chapter_index === idx) return row.page_index ?? 0;
-    return 0;
-  }, [history, manga, idx]);
+    if (row) return { chapterIndex: row.chapter_index, pageIndex: row.page_index ?? 0 };
+    try {
+      const raw = localStorage.getItem(`mv-reader-progress:${manga.id}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { chapterIndex?: number; pageIndex?: number };
+      if (typeof parsed.chapterIndex !== "number" || typeof parsed.pageIndex !== "number") return null;
+      return { chapterIndex: parsed.chapterIndex, pageIndex: parsed.pageIndex };
+    } catch { return null; }
+  }, [history, manga]);
+  const savedPage = savedProgress?.chapterIndex === idx ? savedProgress.pageIndex : 0;
 
   useEffect(() => {
     localStorage.setItem("mv-reader-brightness", String(brightness));
@@ -76,17 +82,11 @@ function Reader() {
     localStorage.setItem("mv-reader-direction", direction);
   }, [direction]);
 
-  // Enregistrer chapitre dès l'ouverture
-  useEffect(() => {
-    if (manga && !locked) save.mutate({ mangaId: manga.id, chapterIndex: idx, pageIndex: 0 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [manga?.id, idx, locked]);
-
   useEffect(() => {
     window.scrollTo(0, 0);
     setLoadedCount(0);
     setReady(false);
-    resumedRef.current = false;
+    setCurrentPage(0);
   }, [idx, slug]);
 
   // Plein écran natif
@@ -258,14 +258,14 @@ function Reader() {
       ref={containerRef}
       className={
         fullscreen
-          ? "h-screen overflow-y-auto bg-[oklch(0.08_0.02_280)]"
-          : "min-h-screen bg-[oklch(0.08_0.02_280)]"
+          ? "h-screen overflow-y-auto bg-[oklch(0.08_0.02_280)] pb-36"
+          : "min-h-screen bg-[oklch(0.08_0.02_280)] pb-36"
       }
     >
       {/* Header flottant du lecteur */}
       <div className={cn(
         "sticky top-14 z-40 mx-auto flex max-w-5xl items-center gap-2 rounded-full border border-white/10 bg-[#18181b]/95 px-3 py-2 shadow-lg backdrop-blur transition-all duration-300 sm:gap-3 sm:px-4",
-        hudVisible ? "translate-y-0 opacity-100" : "-translate-y-3 pointer-events-none opacity-0",
+        hudVisible && (!fullscreen || fsControls) ? "translate-y-0 opacity-100" : "-translate-y-3 pointer-events-none opacity-0",
         fullscreen && "fixed left-2 right-2 top-3"
       )}>
         <Link to="/manga/$slug" params={{ slug }} aria-label="Retour au manhwa" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-200 hover:bg-white/10"><ChevronLeft className="h-5 w-5" /></Link>
@@ -371,8 +371,8 @@ function Reader() {
       )}
 
       {/* HUD inférieur flottant */}
-      <div className={cn("fixed bottom-3 left-1/2 z-50 flex w-[calc(100%-1rem)] max-w-3xl -translate-x-1/2 flex-col items-center gap-2.5 transition-all duration-300", hudVisible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0")}>
-        {savedPage > 0 && Math.abs(savedPage - currentPage) > 1 && <button onClick={resumeSavedPage} className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-[#18181b] px-5 py-2.5 text-sm font-medium text-[#f4f4f5] shadow-lg transition hover:bg-zinc-700 active:scale-[0.98]"><History className="h-[18px] w-[18px]" />Reprendre où vous en étiez</button>}
+      <div className={cn("fixed bottom-3 left-1/2 z-50 flex w-[calc(100%-1rem)] max-w-3xl -translate-x-1/2 flex-col items-center gap-2.5 transition-all duration-300", hudVisible && (!fullscreen || fsControls) ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0")}>
+        {savedProgress && (savedProgress.chapterIndex !== idx || Math.abs(savedPage - currentPage) > 1) && <button onClick={resumeSavedPage} className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-[#18181b] px-5 py-2.5 text-sm font-medium text-[#f4f4f5] shadow-lg transition hover:bg-zinc-700 active:scale-[0.98]"><History className="h-[18px] w-[18px]" />Reprendre où vous en étiez</button>}
         <div className="flex w-full items-center justify-center gap-2 rounded-full border border-white/10 bg-[#18181b]/95 p-1.5 shadow-xl backdrop-blur sm:gap-3 sm:p-2">
           <button onClick={() => { window.location.href = `mailto:?subject=Signalement%20du%20chapitre&body=${encodeURIComponent(window.location.href)}`; }} aria-label="Signaler un problème" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#18181b] text-zinc-300 hover:bg-zinc-700"><Flag className="h-4 w-4" /></button>
           {idx > 0 ? <Link to="/manga/$slug/$chapter" params={{ slug, chapter: String(idx) }} className="hidden rounded-full px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10 sm:inline-flex">‹ Précédent</Link> : <span className="hidden w-20 sm:block" /> }
