@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { pageHead } from "@/lib/page-head";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, ChevronDown, X, Crown, Lock, MessageCircle, Flag, History } from "lucide-react";
-import { useLibrary, useSaveProgress, useHistory, useMangaChapters, useIsPremium } from "@/hooks/use-library";
+import { Settings, Maximize, Minimize, Sun, ArrowDown, ArrowRight, ChevronLeft, ChevronDown, X, Crown, Lock, MessageCircle, Flag, History, Heart } from "lucide-react";
+import { useLibrary, useSaveProgress, useHistory, useMangaChapters, useIsPremium, useFavorites, useToggleFavorite } from "@/hooks/use-library";
 import { slugify } from "@/lib/mv";
 import { cn } from "@/lib/utils";
 import { countdownLabel, freeAt, isChapterLocked } from "@/lib/premium";
@@ -28,6 +28,8 @@ function Reader() {
   const { data: history = [] } = useHistory();
   const manga = lib.find((m) => slugify(m.title) === slug) ?? null;
   const save = useSaveProgress();
+  const { data: favorites } = useFavorites();
+  const toggleFavorite = useToggleFavorite();
 
   const { data: chapters = [] } = useMangaChapters(manga?.id);
   const ch = chapters[idx];
@@ -291,6 +293,7 @@ function Reader() {
         {manga.cover && <img src={manga.cover} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" referrerPolicy="no-referrer" /> }
         <div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold text-zinc-100 sm:text-sm">{manga.title}</div><div className="text-[10px] text-zinc-400">Chapitre {idx + 1}</div></div>
         <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-zinc-200 sm:text-xs">{ready && total > 0 ? `${currentPage + 1} / ${total}` : `Ch. ${idx + 1}`}</span>
+        <button onClick={() => toggleFavorite.mutate({ mangaId: manga.id, on: !favorites?.has(manga.id) })} aria-label="Ajouter ou retirer des favoris" className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-white/10", favorites?.has(manga.id) ? "text-rose-400" : "text-zinc-300")}><Heart className={cn("h-[18px] w-[18px]", favorites?.has(manga.id) && "fill-current")} /></button>
         <Link to="/manga/$slug" params={{ slug }} aria-label="Voir les commentaires et avis" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-300 hover:bg-white/10"><MessageCircle className="h-[18px] w-[18px]" /></Link>
         <button onClick={() => setShowSettings((v) => !v)} aria-label="Paramètres" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-300 hover:bg-white/10"><Settings className="h-4 w-4" /></button>
         <button onClick={toggleFullscreen} aria-label="Plein écran" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-300 hover:bg-white/10">{fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}</button>
