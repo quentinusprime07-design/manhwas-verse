@@ -12,6 +12,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider, useTheme } from "@/hooks/use-theme";
 import { Navbar } from "@/components/Navbar";
+import { SiteAds } from "@/components/AdBanner";
 
 import appCss from "../styles.css?url";
 
@@ -100,7 +101,9 @@ function RootComponent() {
         <AuthProvider>
           <div className="min-h-screen bg-background text-foreground">
             <Navbar />
+            <SiteAds position="top" />
             <Outlet />
+            <SiteAds position="bottom" />
             <ThemedToaster />
           </div>
         </AuthProvider>
