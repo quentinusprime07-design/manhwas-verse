@@ -489,7 +489,7 @@ export type Database = {
       }
     }
     Functions: {
-      [_ in never]: never
+      get_library_chapters: { Args: { _id: string }; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "user"

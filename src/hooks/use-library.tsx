@@ -51,13 +51,9 @@ export function useMangaChapters(id: string | undefined) {
     enabled: !!id,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("library")
-        .select("chapters")
-        .eq("id", id!)
-        .maybeSingle();
+      const { data, error } = await supabase.rpc("get_library_chapters", { _id: id! });
       if (error) throw error;
-      return (data?.chapters ?? []) as unknown as Array<{ urls?: string[] }>;
+      return (data ?? []) as unknown as Array<{ urls?: string[] }>;
     },
   });
 }

@@ -30,11 +30,14 @@ export function LibraryExport() {
       for (let from = 0; ; from += size) {
         const { data, error } = await supabase
           .from("library")
-          .select("id, title, genre, stars, col, cover, is_new, is_completed, is_paused, is_x_manhwa, chapters")
+          .select("id, title, genre, stars, col, cover, is_new, is_completed, is_paused, is_x_manhwa")
           .order("title")
           .range(from, from + size - 1);
         if (error) throw error;
-        rows.push(...(data ?? []));
+        for (const row of data ?? []) {
+          const { data: chapters } = await supabase.rpc("get_library_chapters", { _id: row.id });
+          rows.push({ ...row, chapters: chapters ?? [] });
+        }
         setProgress(rows.length);
         if (!data || data.length < size) break;
       }

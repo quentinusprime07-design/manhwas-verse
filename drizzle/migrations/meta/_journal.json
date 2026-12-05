@@ -50,6 +50,13 @@
       "when": 1793833597453,
       "tag": "0006_custom_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796459782121,
+      "tag": "0007_lock_premium_fields_and_chapters",
+      "breakpoints": true
     }
   ]
 }
