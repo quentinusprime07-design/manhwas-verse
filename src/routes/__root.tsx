@@ -70,6 +70,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:description", content: "ManhwaVerse : lecteur de manhwas avec favoris, historique et bibliothèque organisée par genres." },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
+      { name: "google-site-verification", content: "AkBDukI30JGl-xjGaP_zD12pqaglLPvbTT3BHn2DbJE" },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
