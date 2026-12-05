@@ -6,7 +6,7 @@ export type RunDetail = { title: string; ok: boolean; chapters: number; added?: 
 const BATCH_SIZE = 10;
 /** Une exécution restée « en cours » plus longtemps est considérée interrompue. */
 const STALE_MINUTES = 45;
-const SOURCES: ResolvedSource[] = ["anime-sama", "phenix-scans", "poseidon-scans", "raijin-scans"];
+const SOURCES: ResolvedSource[] = ["anime-sama", "phenix-scans", "poseidon-scans", "ortega-scans", "raijin-scans"];
 
 async function runWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
   const results: R[] = new Array(items.length);

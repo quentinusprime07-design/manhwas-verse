@@ -1,13 +1,15 @@
+import { customPages } from "./custom-source.server";
 import { firecrawlRenderedHtml, resilientHtml, resilientJson } from "./proxy-fetch.server";
 
 const ANIME_SAMA_BASE = "https://anime-sama.to/s2/scans";
 const RAIJIN_BASE = "https://raijin-scans.fr";
 const PHENIX_API = "https://api.phenix-scans.co";
 const POSEIDON_BASE = "https://poseidon-scans.net";
+const ORTEGA_BASE = "https://ortegascans.fr";
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
-export type ImportSource = "auto" | "anime-sama" | "raijin-scans" | "phenix-scans" | "poseidon-scans";
+export type ImportSource = "auto" | "anime-sama" | "raijin-scans" | "phenix-scans" | "poseidon-scans" | "ortega-scans";
 export type ResolvedSource = Exclude<ImportSource, "auto">;
 export type DetectedImport = { count: number; source: ResolvedSource; title: string };
 type PhenixChapter = { id: string; number: number };
@@ -361,6 +363,41 @@ async function detectPoseidon(title: string): Promise<DetectedImport | null> {
   return null;
 }
 
+function ortegaSlugCandidates(input: string) {
+  const url = firstUrl(input) || input;
+  const fromUrl = url.match(/ortegas?cans?\.[a-z.]+\/serie\/([^/?#]+)/i)?.[1];
+  return uniq([fromUrl ? decodePathPart(fromUrl) : "", slugifySourceTitle(input), slugifySourceTitle(input.replace(/[-_]+/g, " "))]);
+}
+
+async function fetchOrtegaChapterNumbers(slug: string): Promise<number[]> {
+  if (!slug) return [];
+  try {
+    const html = await resilientHtml(`${ORTEGA_BASE}/serie/${encodeURIComponent(slug)}`);
+    const nums = new Set<number>();
+    for (const m of html.matchAll(/\\?"id\\?":\\?"[^"\\]+\\?",\\?"number\\?":(\d+(?:\.\d+)?)/g)) nums.add(Number(m[1]));
+    return [...nums].sort((a, b) => a - b);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchOrtegaChapterImages(slug: string, chapter: number): Promise<string[]> {
+  try {
+    const pages = await customPages(`${ORTEGA_BASE}/serie/${slug}/chapter/${chapter}`);
+    return pages.filter((u) => /\/api\/chapters\/[^/]+\/[^/]+\/image\/\d+/.test(u) && u.includes(`/${slug}/`));
+  } catch {
+    return [];
+  }
+}
+
+async function detectOrtega(title: string): Promise<DetectedImport | null> {
+  for (const slug of ortegaSlugCandidates(title)) {
+    const nums = await fetchOrtegaChapterNumbers(slug);
+    if (nums.length > 0) return { count: Math.floor(Math.max(...nums)), source: "ortega-scans", title: slug };
+  }
+  return null;
+}
+
 // Identify the correct source directly from a pasted URL so "auto" never
 // probes the wrong site (which sends imports toward a bad route).
 export function sourceFromUrl(input: string): ResolvedSource | null {
@@ -369,6 +406,7 @@ export function sourceFromUrl(input: string): ResolvedSource | null {
   if (/phenix-scans\.[a-z.]+|api\.phenix-scans\./i.test(url)) return "phenix-scans";
   if (/raijin-scans\.[a-z.]+/i.test(url)) return "raijin-scans";
   if (/poseidon-scans\.[a-z.]+/i.test(url)) return "poseidon-scans";
+  if (/ortegas?cans?\.[a-z.]+/i.test(url)) return "ortega-scans";
   return null;
 }
 
@@ -376,6 +414,7 @@ function detectBySource(title: string, source: ResolvedSource): Promise<Detected
   if (source === "anime-sama") return detectAnimeSama(title);
   if (source === "raijin-scans") return detectRaijin(title);
   if (source === "poseidon-scans") return detectPoseidon(title);
+  if (source === "ortega-scans") return detectOrtega(title);
   return detectPhenix(title);
 }
 
@@ -393,6 +432,7 @@ export async function detectImportSource(title: string, source: ImportSource): P
     (await detectAnimeSama(title)) ??
     (await detectPhenix(title)) ??
     (await detectPoseidon(title)) ??
+    (await detectOrtega(title)) ??
     (await detectRaijin(title))
   );
 }
@@ -403,6 +443,7 @@ export const SOURCE_EXAMPLES: Record<ResolvedSource, string> = {
   "phenix-scans": "https://phenix-scans.co/manga/revenge-of-the-iron-blooded-sword-hound",
   "raijin-scans": "https://raijin-scans.fr/manga/revenge-of-the-iron-blooded-sword-hound/166/",
   "poseidon-scans": "https://poseidon-scans.net/serie/infinite-affixes-magician",
+  "ortega-scans": "https://ortegascans.fr/serie/secret-class",
 };
 
 export type SmokeResult = { source: ResolvedSource; ok: boolean; count: number; title: string; error?: string };
@@ -463,6 +504,19 @@ export async function getChapterRange(title: string, source: ResolvedSource, sta
     return { chapters, source, title: slug };
   }
 
+  if (source === "ortega-scans") {
+    let slug = title;
+    for (const c of ortegaSlugCandidates(title)) {
+      if ((await fetchOrtegaChapterNumbers(c)).length > 0) { slug = c; break; }
+    }
+    const chapters = await Promise.all(
+      Array.from({ length: end - start + 1 }, (_, i) => start + i).map(async (chap) => ({
+        chapter: chap,
+        urls: await fetchOrtegaChapterImages(slug, chap),
+      })),
+    );
+    return { chapters, source, title: slug };
+  }
 
   if (source === "anime-sama") {
     // title vient de detectAnimeSama au format "slug|titreScan"

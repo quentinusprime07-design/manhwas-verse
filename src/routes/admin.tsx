@@ -41,7 +41,7 @@ type FormState = {
   chapters: Array<{ urls: string[] }>;
 };
 
-type ImportSource = "auto" | "anime-sama" | "raijin-scans" | "phenix-scans" | "poseidon-scans";
+type ImportSource = "auto" | "anime-sama" | "raijin-scans" | "phenix-scans" | "poseidon-scans" | "ortega-scans";
 
 const importSourceLabels: Record<ImportSource, string> = {
   auto: "Auto",
@@ -49,6 +49,7 @@ const importSourceLabels: Record<ImportSource, string> = {
   "raijin-scans": "Raijin Scans",
   "phenix-scans": "Phenix Scans",
   "poseidon-scans": "Poseidon Scans",
+  "ortega-scans": "Ortega Scans",
 };
 
 const emptyForm = (): FormState => ({
@@ -1156,10 +1157,11 @@ function Admin() {
                 disabled={impBusy}
                 onChange={(e) => setImp({ ...imp, source: e.target.value as ImportSource })}
               >
-                <option value="auto">Auto : Anime-Sama, Phenix, Poseidon puis Raijin</option>
+                <option value="auto">Auto : Anime-Sama, Phenix, Poseidon, Ortega puis Raijin</option>
                 <option value="anime-sama">Site 1 : Anime-Sama</option>
                 <option value="phenix-scans">Site 2 : Phenix Scans</option>
                 <option value="poseidon-scans">Site 3 : Poseidon Scans</option>
+                <option value="ortega-scans">Site 5 : Ortega Scans</option>
                 <option value="raijin-scans">Site 4 : Raijin Scans (souvent bloqué)</option>
               </select>
             </label>
