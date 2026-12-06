@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { pageHead } from "@/lib/page-head";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -14,7 +15,6 @@ import {
   Crown,
   Lock,
   MessageCircle,
-  Flag,
   Heart,
 } from "lucide-react";
 import {
@@ -51,10 +51,15 @@ function loadSettings(): { brightness: number; direction: Direction } {
     return { brightness: 100, direction: "vertical" };
   }
   try {
-    const brightnessValue = Number.parseInt(localStorage.getItem("mv-reader-brightness") || "100", 10);
+    const brightnessValue = Number.parseInt(
+      localStorage.getItem("mv-reader-brightness") || "100",
+      10,
+    );
     const directionValue = localStorage.getItem("mv-reader-direction");
     return {
-      brightness: Number.isNaN(brightnessValue) ? 100 : Math.min(130, Math.max(30, brightnessValue)),
+      brightness: Number.isNaN(brightnessValue)
+        ? 100
+        : Math.min(130, Math.max(30, brightnessValue)),
       direction: directionValue === "horizontal" ? "horizontal" : "vertical",
     };
   } catch {
@@ -78,7 +83,10 @@ function readLocalProgress(mangaId: string): SavedProgress | null {
     ) {
       return null;
     }
-    return { chapterIndex: Math.floor(parsed.chapterIndex), pageIndex: Math.floor(parsed.pageIndex) };
+    return {
+      chapterIndex: Math.floor(parsed.chapterIndex),
+      pageIndex: Math.floor(parsed.pageIndex),
+    };
   } catch {
     return null;
   }
@@ -116,7 +124,6 @@ function Reader() {
 
   const rawUrls = ch?.urls;
   const urls = useMemo(() => (locked ? [] : (rawUrls ?? [])), [locked, rawUrls]);
-  const urlsKey = useMemo(() => urls.join("\n"), [urls]);
 
   const [loadedCount, setLoadedCount] = useState(0);
   const [ready, setReady] = useState(false);
@@ -138,7 +145,12 @@ function Reader() {
   const [currentPage, setCurrentPage] = useState(0);
   const [hudVisible, setHudVisible] = useState(true);
   const [showChapterList, setShowChapterList] = useState(false);
-  const [reported, setReported] = useState(false);
+  const [interactionVersion, setInteractionVersion] = useState(0);
+  const [localProgress, setLocalProgress] = useState<SavedProgress | null>(null);
+
+  useEffect(() => {
+    setLocalProgress(mangaId ? readLocalProgress(mangaId) : null);
+  }, [mangaId]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<(HTMLImageElement | null)[]>([]);
@@ -166,8 +178,8 @@ function Reader() {
         pageIndex: Math.max(0, row.page_index ?? 0),
       };
     }
-    return readLocalProgress(mangaId);
-  }, [history, mangaId]);
+    return localProgress;
+  }, [history, mangaId, localProgress]);
 
   const savedPage = savedProgress?.chapterIndex === idx ? savedProgress.pageIndex : 0;
 
@@ -201,7 +213,7 @@ function Reader() {
     setCurrentPage(0);
     setHudVisible(true);
     setShowChapterList(false);
-    setReported(false);
+
     if (containerRef.current) containerRef.current.scrollTop = 0;
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [idx, slug]);
@@ -283,8 +295,7 @@ function Reader() {
         img.onerror = null;
       });
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlsKey, idx, slug]);
+  }, [urls, idx, slug]);
 
   // Suivi de la page visible.
   useEffect(() => {
@@ -294,7 +305,7 @@ function Reader() {
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          const pageNum = Number((entry.target as HTMLElement).dataset.page);
+          const pageNum = Number((entry.target as HTMLElement).dataset["page"]);
           if (Number.isNaN(pageNum)) return;
           if (entry.isIntersecting) {
             areas.set(pageNum, entry.intersectionRect.width * entry.intersectionRect.height);
@@ -371,7 +382,11 @@ function Reader() {
       try {
         localStorage.setItem(
           `mv-reader-progress:${mangaId}`,
-          JSON.stringify({ chapterIndex: idx, pageIndex: currentPage, updatedAt: new Date().toISOString() }),
+          JSON.stringify({
+            chapterIndex: idx,
+            pageIndex: currentPage,
+            updatedAt: new Date().toISOString(),
+          }),
         );
       } catch {
         // Stockage local indisponible.
@@ -379,7 +394,7 @@ function Reader() {
       mutateProgress({ mangaId, chapterIndex: idx, pageIndex: currentPage });
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [currentPage, ready, mangaId, idx, mutateProgress]);
+  }, [currentPage, ready, mangaId, idx, mutateProgress, interactionVersion]);
 
   // Défilement : HUD et détection des interactions.
   useEffect(() => {
@@ -389,13 +404,22 @@ function Reader() {
     const interactionTarget: EventTarget = useContainer ? container : window;
 
     const markInteraction = () => {
-      if (!isRestoringRef.current) userInteractedRef.current = true;
+      if (!isRestoringRef.current && !userInteractedRef.current) {
+        userInteractedRef.current = true;
+        setInteractionVersion((value) => value + 1);
+      }
     };
     const getScrollMetrics = () => {
       if (useContainer) {
-        return { position: container.scrollTop, max: container.scrollHeight - container.clientHeight };
+        return {
+          position: container.scrollTop,
+          max: container.scrollHeight - container.clientHeight,
+        };
       }
-      return { position: window.scrollY, max: document.documentElement.scrollHeight - window.innerHeight };
+      return {
+        position: window.scrollY,
+        max: document.documentElement.scrollHeight - window.innerHeight,
+      };
     };
     const onScroll = () => {
       if (isRestoringRef.current) return;
@@ -461,7 +485,9 @@ function Reader() {
             Ce nouveau chapitre de <b>{manga.title}</b> est réservé aux membres premium.
           </p>
           <div className="mt-5 rounded-xl border border-border bg-surface-2 p-4">
-            <div className="text-[10px] uppercase tracking-[2px] text-muted-foreground">Gratuit dans</div>
+            <div className="text-[10px] uppercase tracking-[2px] text-muted-foreground">
+              Gratuit dans
+            </div>
             <div className="mt-1 text-2xl font-black text-mv-gold">{countdownLabel(unlockAt)}</div>
           </div>
           <Link
@@ -473,11 +499,19 @@ function Reader() {
           </Link>
           <div className="mt-4 flex justify-center gap-3 text-xs">
             {idx > 0 && (
-              <Link to="/manga/$slug/$chapter" params={{ slug, chapter: String(idx) }} className="text-mv-pink hover:underline">
+              <Link
+                to="/manga/$slug/$chapter"
+                params={{ slug, chapter: String(idx) }}
+                className="text-mv-pink hover:underline"
+              >
                 ← Chapitre {idx}
               </Link>
             )}
-            <Link to="/manga/$slug" params={{ slug }} className="text-muted-foreground hover:underline">
+            <Link
+              to="/manga/$slug"
+              params={{ slug }}
+              className="text-muted-foreground hover:underline"
+            >
               Retour au manhwa
             </Link>
           </div>
@@ -488,7 +522,7 @@ function Reader() {
 
   const total = urls.length;
   const pct = total ? Math.round((loadedCount / total) * 100) : 0;
-  const hudShown = hudVisible && (!fullscreen || fsControls);
+  const hudShown = fullscreen ? fsControls : hudVisible;
   const isFav = Boolean(favorites?.has(manga.id));
 
   return (
@@ -496,14 +530,14 @@ function Reader() {
       ref={containerRef}
       className={
         fullscreen
-          ? "h-screen overflow-y-auto bg-[oklch(0.08_0.02_280)] pb-36"
-          : "min-h-screen bg-[oklch(0.08_0.02_280)] pb-36"
+          ? "h-screen overflow-y-auto bg-background pb-36"
+          : "min-h-screen bg-background pb-36"
       }
     >
       {/* Header flottant */}
       <div
         className={cn(
-          "z-40 mx-auto flex max-w-5xl items-center gap-2 rounded-full border border-white/10 bg-[#18181b]/95 px-3 py-2 shadow-lg backdrop-blur transition-all duration-300 sm:gap-3 sm:px-4",
+          "z-40 mx-auto flex max-w-5xl items-center gap-2 rounded-full border border-border bg-surface/95 px-3 py-2 shadow-lg backdrop-blur transition-all duration-300 sm:gap-3 sm:px-4",
           fullscreen ? "fixed left-2 right-2 top-3" : "sticky top-16 mx-2 sm:mx-auto",
           hudShown ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-3 opacity-0",
         )}
@@ -512,68 +546,92 @@ function Reader() {
           to="/manga/$slug"
           params={{ slug }}
           aria-label="Retour au manhwa"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-200 hover:bg-white/10"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-foreground hover:bg-accent/10"
         >
           <ChevronLeft className="h-5 w-5" />
         </Link>
 
         {manga.cover && (
-          <img src={manga.cover} alt="" className="hidden h-8 w-8 shrink-0 rounded-md object-cover sm:block" referrerPolicy="no-referrer" />
+          <img
+            src={manga.cover}
+            alt=""
+            className="hidden h-8 w-8 shrink-0 rounded-md object-cover sm:block"
+            referrerPolicy="no-referrer"
+          />
         )}
 
-        <button
+        <Button
+          variant="ghost"
           type="button"
-          onClick={() => setShowChapterList((v) => !v)}
+          onClick={() => {
+            setShowSettings(false);
+            setShowChapterList((v) => !v);
+          }}
           className="flex min-w-0 flex-1 items-center gap-1 text-left"
           aria-label="Choisir un chapitre"
         >
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-semibold text-zinc-100 sm:text-sm">{manga.title}</span>
-            <span className="block text-[10px] text-zinc-400">Chapitre {idx + 1}</span>
+            <span className="block truncate text-xs font-semibold text-foreground sm:text-sm">
+              {manga.title}
+            </span>
+            <span className="block text-[10px] text-muted-foreground">Chapitre {idx + 1}</span>
           </span>
-          <ChevronDown className={cn("h-4 w-4 shrink-0 text-zinc-400 transition-transform", showChapterList && "rotate-180")} />
-        </button>
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+              showChapterList && "rotate-180",
+            )}
+          />
+        </Button>
 
-        <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-zinc-200 sm:text-xs">
+        <span className="shrink-0 rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-semibold text-foreground sm:text-xs">
           {ready && total > 0 ? `${currentPage + 1} / ${total}` : `Ch. ${idx + 1}`}
         </span>
 
-        <button
+        <Button
+          variant="ghost"
           type="button"
           onClick={() => toggleFavorite.mutate({ mangaId: manga.id, on: !isFav })}
           aria-label="Ajouter ou retirer des favoris"
+          aria-pressed={isFav}
+          disabled={toggleFavorite.isPending}
           className={cn(
-            "grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-white/10",
-            isFav ? "text-mv-pink" : "text-zinc-200",
+            "grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-accent/10",
+            isFav ? "text-mv-pink" : "text-foreground",
           )}
         >
           <Heart className={cn("h-4 w-4", isFav && "fill-current")} />
-        </button>
+        </Button>
 
-        <button
+        <Button
+          variant="ghost"
           type="button"
-          onClick={() => setShowSettings((s) => !s)}
+          onClick={() => {
+            setShowChapterList(false);
+            setShowSettings((s) => !s);
+          }}
           aria-label="Paramètres de lecture"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-200 hover:bg-white/10"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-foreground hover:bg-accent/10"
         >
           <Settings className="h-4 w-4" />
-        </button>
+        </Button>
 
-        <button
+        <Button
+          variant="ghost"
           type="button"
           onClick={toggleFullscreen}
-          aria-label="Plein écran"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-200 hover:bg-white/10"
+          aria-label={fullscreen ? "Quitter le plein écran" : "Plein écran"}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-foreground hover:bg-accent/10"
         >
           {fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
-        </button>
+        </Button>
       </div>
 
       {/* Liste des chapitres */}
       {showChapterList && chapters.length > 0 && (
         <div
           className={cn(
-            "z-40 mx-auto mt-2 max-h-80 max-w-md overflow-y-auto rounded-xl border border-white/10 bg-[#18181b]/95 p-2 shadow-lg backdrop-blur",
+            "z-40 mx-auto mt-2 max-h-80 max-w-md overflow-y-auto rounded-xl border border-border bg-surface/95 p-2 shadow-lg backdrop-blur",
             fullscreen ? "fixed left-2 right-2 top-20" : "sticky top-32 mx-2 sm:mx-auto",
           )}
         >
@@ -584,7 +642,9 @@ function Reader() {
               params={{ slug, chapter: String(i + 1) }}
               className={cn(
                 "block rounded-lg px-3 py-2 text-xs font-semibold",
-                i === idx ? "bg-mv-pink/15 text-mv-pink" : "text-zinc-300 hover:bg-white/10",
+                i === idx
+                  ? "bg-mv-pink/15 text-mv-pink"
+                  : "text-muted-foreground hover:bg-accent/10",
               )}
             >
               Chapitre {i + 1}
@@ -603,9 +663,15 @@ function Reader() {
         >
           <div className="mb-3 flex items-center justify-between">
             <span className="text-sm font-bold">Paramètres de lecture</span>
-            <button type="button" onClick={() => setShowSettings(false)} aria-label="Fermer" className="text-muted-foreground hover:text-foreground">
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={() => setShowSettings(false)}
+              aria-label="Fermer"
+              className="text-muted-foreground hover:text-foreground"
+            >
               <X className="h-4 w-4" />
-            </button>
+            </Button>
           </div>
           <div className="mb-4">
             <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
@@ -621,22 +687,26 @@ function Reader() {
             />
           </div>
           <div>
-            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">Sens de lecture</span>
+            <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+              Sens de lecture
+            </span>
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 onClick={() => setDirection("vertical")}
                 className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${direction === "vertical" ? "border-mv-pink bg-mv-pink/15 text-mv-pink" : "border-border bg-surface-2 text-muted-foreground"}`}
               >
                 <ArrowDown className="h-3.5 w-3.5" /> Vertical
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="ghost"
                 type="button"
                 onClick={() => setDirection("horizontal")}
                 className={`flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${direction === "horizontal" ? "border-mv-pink bg-mv-pink/15 text-mv-pink" : "border-border bg-surface-2 text-muted-foreground"}`}
               >
                 <ArrowRight className="h-3.5 w-3.5" /> Horizontal
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -649,11 +719,19 @@ function Reader() {
             {loadedCount} / {total} pages ({pct}%)
           </div>
           <div className="h-2 w-full max-w-md overflow-hidden rounded-full bg-mv-purple/15">
-            <div className="h-full bg-brand-gradient transition-all duration-200" style={{ width: `${pct}%` }} />
+            <div
+              className="h-full bg-brand-gradient transition-all duration-200"
+              style={{ width: `${pct}%` }}
+            />
           </div>
-          <button type="button" onClick={() => setReady(true)} className="mt-2 text-xs text-muted-foreground underline hover:text-foreground">
+          <Button
+            variant="ghost"
+            type="button"
+            onClick={() => setReady(true)}
+            className="mt-2 text-xs text-muted-foreground underline hover:text-foreground"
+          >
             Afficher maintenant
-          </button>
+          </Button>
         </div>
       )}
 
@@ -698,18 +776,10 @@ function Reader() {
           <Link
             to="/manga/$slug"
             params={{ slug }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-zinc-300 hover:bg-white/10"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-muted-foreground hover:bg-accent/10"
           >
             <MessageCircle className="h-3.5 w-3.5" /> Avis
           </Link>
-          <button
-            type="button"
-            onClick={() => setReported(true)}
-            disabled={reported}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-zinc-300 hover:bg-white/10 disabled:opacity-60"
-          >
-            <Flag className="h-3.5 w-3.5" /> {reported ? "Merci, noté" : "Signaler un problème"}
-          </button>
         </div>
       )}
 

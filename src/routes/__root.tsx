@@ -23,7 +23,10 @@ function NotFoundComponent() {
         <h1 className="text-7xl font-bold text-brand-gradient">404</h1>
         <h2 className="mt-4 text-xl font-semibold">Page introuvable</h2>
         <div className="mt-6">
-          <Link to="/" className="inline-flex rounded-md bg-brand-gradient px-4 py-2 text-sm font-medium text-primary-foreground">
+          <Link
+            to="/"
+            className="inline-flex rounded-md bg-brand-gradient px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
             Retour à l'accueil
           </Link>
         </div>
@@ -37,7 +40,9 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const safeMessage = import.meta.env.PROD
     ? "Veuillez réessayer ou revenir à l'accueil."
-    : error instanceof Error ? error.message : String(error);
+    : error instanceof Error
+      ? error.message
+      : String(error);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -63,11 +68,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "ManhwaVerse — Lis tes manhwas préférés" },
-      { name: "description", content: "ManhwaVerse : lecteur de manhwas avec favoris, historique et bibliothèque organisée par genres." },
+      {
+        name: "description",
+        content:
+          "ManhwaVerse : lecteur de manhwas avec favoris, historique et bibliothèque organisée par genres.",
+      },
       { property: "og:title", content: "ManhwaVerse — Lis tes manhwas préférés" },
       { name: "twitter:title", content: "ManhwaVerse — Lis tes manhwas préférés" },
-      { property: "og:description", content: "ManhwaVerse : lecteur de manhwas avec favoris, historique et bibliothèque organisée par genres." },
-      { name: "twitter:description", content: "ManhwaVerse : lecteur de manhwas avec favoris, historique et bibliothèque organisée par genres." },
+      {
+        property: "og:description",
+        content:
+          "ManhwaVerse : lecteur de manhwas avec favoris, historique et bibliothèque organisée par genres.",
+      },
+      {
+        name: "twitter:description",
+        content:
+          "ManhwaVerse : lecteur de manhwas avec favoris, historique et bibliothèque organisée par genres.",
+      },
       { name: "twitter:card", content: "summary_large_image" },
       { property: "og:type", content: "website" },
       { name: "google-site-verification", content: "AkBDukI30JGl-xjGaP_zD12pqaglLPvbTT3BHn2DbJE" },
